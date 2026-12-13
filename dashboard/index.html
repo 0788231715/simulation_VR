@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TacSim Instructor Dashboard</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;margin:20px;background:#10150d;color:#e8eedf}
+h1{margin:0 0 12px} .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+input,select{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:4px;padding:6px 10px;font:inherit}
+.card{background:#182014;border:1px solid #3a4533;border-radius:6px;padding:8px 14px}
+table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #2c3626;padding:6px 10px;text-align:left}
+th{color:#8fc46a}
+</style></head><body>
+<h1>TacSim Instructor Dashboard</h1>
+<div class="row">
+  <input id="f" placeholder="Filter by soldier" aria-label="Filter by soldier">
+  <select id="m" aria-label="Mode"><option value="">All modes</option><option value="test">Test</option><option value="fibua">FIBUA</option></select>
+  <div class="card">Sessions: <b id="n">0</b></div><div class="card">Average accuracy: <b id="avg">-</b></div>
+</div>
+<table><thead><tr><th>Time</th><th>Soldier</th><th>Weapon</th><th>Mode</th><th>Position</th><th>Score</th><th>Accuracy</th><th>Rating</th></tr></thead><tbody id="tb"></tbody></table>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){
+  const q=new URLSearchParams({limit:100});
+  if($("f").value.trim())q.set("soldier",$("f").value.trim());
+  if($("m").value)q.set("mode",$("m").value);
+  const a=await (await fetch("/api/sessions?"+q)).json(),tb=$("tb");
+  tb.replaceChildren();
+  a.forEach(s=>{const tr=document.createElement("tr");
+    [new Date(s.created_at).toLocaleString(),s.soldier,s.weapon,s.mode,s.position,s.score,s.accuracy+"%",s.rating]
+      .forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
+  $("n").textContent=a.length;
+  $("avg").textContent=a.length?(a.reduce((x,s)=>x+s.accuracy,0)/a.length).toFixed(1)+"%":"-";
+}
+$("f").oninput=load;$("m").onchange=load;load();setInterval(load,10000);
+</script></body></html>

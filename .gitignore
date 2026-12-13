@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+
+# Databases (created at runtime; may hold trainee records)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Node / build output (Phase 1 onwards)
+node_modules/
+dist/
+
+# Logs and OS / editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
