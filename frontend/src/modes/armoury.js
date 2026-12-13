@@ -6,12 +6,13 @@ import { WEAPONS } from "../data/weapons.js";
 import { gun } from "../equipment/models.js";
 import { label } from "../render/labels.js";
 import { renderer, cam, groups } from "../render/scene.js";
+import { applyShadows } from "../render/environment.js";
 
 const rack = groups.rack;
 
 export function buildRack() {
   rack.clear();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.7, .08), new THREE.MeshLambertMaterial({ color: 0x4b5443 }));
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.7, .08), new THREE.MeshStandardMaterial({ color: 0x4b5443, roughness: .9 }));
   wall.position.set(0, 1.3, -2.3); rack.add(wall);
   Object.keys(WEAPONS).forEach((id, i) => {
     if (st.held === id) return;
@@ -22,6 +23,7 @@ export function buildRack() {
     const l = label((i + 1) + ". " + WEAPONS[id].name, .8, .14);
     l.userData.id = id; l.position.set(g.position.x, g.position.y - .27, -2.25); rack.add(l);
   });
+  applyShadows(rack);
 }
 
 export function take(id) {

@@ -10,24 +10,15 @@ document.body.prepend(renderer.domElement);
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9c8e0);
-scene.fog = new THREE.Fog(0xa9c8e0, 60, 220);
 
 // The rig moves the player; the camera sits inside it at eye height.
 export const rig = new THREE.Group();
 scene.add(rig);
-export const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 300);
+export const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 1000);
 cam.position.y = 1.6;
 rig.add(cam);
 
-// r155+ uses physical light units: x PI keeps the brightness of the r128 scene.
-scene.add(new THREE.HemisphereLight(0xffffff, 0x56644a, 1 * Math.PI));
-const sun = new THREE.DirectionalLight(0xffffff, .8 * Math.PI);
-sun.position.set(5, 10, 5);
-scene.add(sun);
-
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x6f8f52 }));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+// Sky, lights, fog and ground live in environment.js.
 
 export const groups = { range: new THREE.Group(), bench: new THREE.Group(), rack: new THREE.Group(), town: new THREE.Group() };
 groups.town.visible = false;

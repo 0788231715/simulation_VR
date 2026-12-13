@@ -4,7 +4,7 @@
 //
 //   BASE=http://localhost:8000/ node tests/smoke.mjs        full run (needs the API server)
 //   FILE=C:/path/to/index.html  node tests/smoke.mjs        file:// (offline) run, no server
-// Optional: OUT=<dir> saves screenshots, QUICK=1 skips the 40 s timed Test.
+// Optional: OUT=<dir> saves screenshots, QUICK=1 skips the 40 s timed Test, SOFTWARE=1 uses software WebGL.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,8 +19,12 @@ const results = [], errors = [];
 const check = (name, ok, info = "") => { results.push({ name, ok: !!ok, info }); console.log((ok ? "PASS " : "FAIL ") + name + (info ? "  [" + info + "]" : "")); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// Uses the real GPU by default (timings then match what trainees see). SOFTWARE=1 forces the
+// SwiftShader software renderer, which is far slower: the timed checks may then fail.
+const gpuArgs = process.env.SOFTWARE ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+  : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({ channel: "chrome", headless: true,
-  args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+  args: [...gpuArgs, "--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on("pageerror", e => errors.push("pageerror: " + e.message));
 page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
@@ -121,11 +125,45 @@ try {
   await btn("fibua");
   check("81 mm refused for FIBUA", /FIBUA needs a small arm/.test(await text("#task")));
 
+  // Visual foundation (Phase 2b): time of day, quality tiers, performance meter, glTF loading.
+  // Skipped on the legacy client, which has none of these.
+  if (await page.locator("#tod").count()) {
+    const sel = async (id, v) => { await page.selectOption(id, v); await page.evaluate(() => document.activeElement.blur()); await wait(500); };
+    await sel("#tod", "midday");
+    const noon = await page.evaluate(() => TacSim.sunElevation());
+    await sel("#tod", "night");
+    const night = await page.evaluate(() => TacSim.sunElevation());
+    check("time of day moves the sun", noon > 55 && night < -20, `noon ${noon.toFixed(0)}°, night ${night.toFixed(0)}°`);
+    await shot("08-night");
+    await sel("#tod", "dawn");
+    const dawn = await page.evaluate(() => TacSim.sunElevation());
+    check("equatorial sunrise near 06:15", dawn > -5 && dawn < 12, `dawn ${dawn.toFixed(1)}°`);
+    await sel("#tod", "morning");
+    await sel("#qual", "high");
+    check("quality override applied", await page.evaluate(() => TacSim.quality.tier === "high" && TacSim.renderer.shadowMap.enabled));
+    await sel("#qual", "auto");
+    await page.check("#perf"); await wait(1200);
+    check("performance meter shows fps", /\d+ fps/.test(await text("#fps")), await text("#fps"));
+    await page.uncheck("#perf");
+    // Minimal glTF (one triangle) as a data URI, so the loader is tested without shipping a test file.
+    const pos = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer).toString("base64");
+    const gltf = { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: "probe" }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+      buffers: [{ byteLength: 36, uri: "data:application/octet-stream;base64," + pos }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] }] };
+    const uri = "data:model/gltf+json;base64," + Buffer.from(JSON.stringify(gltf)).toString("base64");
+    const loaded = await page.evaluate(async u => { const a = await TacSim.assets.instance(u); const b = await TacSim.assets.instance(u);
+      return { name: a.scene.children[0].name, distinct: a.scene !== b.scene, cached: TacSim.assets.cached.length }; }, uri);
+    check("asset manager loads glTF", loaded.name === "probe" && loaded.distinct && loaded.cached === 1, JSON.stringify(loaded));
+    check("loading screen hidden after load", !(await page.locator("#loading").isVisible()));
+  }
+
   // Rough frame rate (software WebGL in headless Chrome, so for comparison only)
   await btn("stand"); // not allowed with... still holding 81 mm: range works
   const fps = await page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now();
     const f = () => { n++; performance.now() - t0 < 2000 ? requestAnimationFrame(f) : r(Math.round(n / 2)); }; requestAnimationFrame(f); }));
-  check("render loop running", fps > 0, fps + " fps (headless software renderer)");
+  check("render loop running", fps > 0, fps + " fps (headless, " + (process.env.SOFTWARE ? "software renderer" : "GPU") + ")");
 } catch (e) {
   check("test script completed", false, e.message);
 }

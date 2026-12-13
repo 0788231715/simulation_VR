@@ -1,11 +1,10 @@
 import { defineConfig } from "vite";
 
-// The build is one classic (non-module) script with relative paths, so dist/index.html also works
-// when opened straight from disk (file://), as the original trainer did.
 const classicScript = {
   name: "tacsim-classic-script",
   enforce: "post",
-  transformIndexHtml: html => html.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/, '<script defer src="$1"></script>'),
+  transformIndexHtml: html => html.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/,
+    '<script>var __tacsimScriptURL=new URL("$1",location.href).href</script><script defer src="$1"></script>'),
 };
 
 export default defineConfig({
@@ -17,7 +16,12 @@ export default defineConfig({
     target: "es2020",
     modulePreload: false,
     chunkSizeWarningLimit: 1500,
-    rolldownOptions: { output: { format: "iife" } },
+    rolldownOptions: {
+      output: { format: "iife" },
+      // Classic scripts have no import.meta.url: use the bundle's own address so the loaders' default
+      // decoder URLs (Draco, Basis) still resolve next to it.
+      transform: { define: { "import.meta.url": "__tacsimScriptURL" } },
+    },
   },
   server: {
     port: 5173,

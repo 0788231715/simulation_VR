@@ -10,5 +10,5 @@ export function label(txt, wd, ht, bg) {
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(txt, c.width / 2, c.height / 2);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
 }

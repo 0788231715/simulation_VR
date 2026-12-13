@@ -7,6 +7,7 @@ import { OBSTACLES, ENEMY_POINTS, CIVILIAN_POINTS, MOVE_SPEED, EXPOSURE } from "
 import { TacAPI } from "../net/api.js";
 import { cam, rig, groups, raycaster, v1, v2 } from "../render/scene.js";
 import { hud, task } from "../ui/panel.js";
+import { applyShadows } from "../render/environment.js";
 
 const town = groups.town;
 const P = new THREE.Vector3();          // player head position, updated every frame
@@ -31,14 +32,14 @@ function lineOfSight(a, b) {
 
 function mkMate(i) {
   const g = new THREE.Group(),
-    add = (geo, c, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c })); m.position.set(0, y, z || 0); g.add(m); };
+    add = (geo, c, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: .9 })); m.position.set(0, y, z || 0); g.add(m); };
   add(new THREE.BoxGeometry(.45, .9, .28), 0x2e5d34, .95); add(new THREE.BoxGeometry(.4, .5, .25), 0x3b4a2b, .25);
   add(new THREE.SphereGeometry(.14, 10, 10), 0xd2a67a, 1.55); add(new THREE.BoxGeometry(.08, .08, .55), 0x111111, 1.1, .35);
   g.position.set(i ? 2 : -2, 0, 28); g.userData = { f: 1 + i * .5 }; town.add(g); return g;
 }
 
 function mkActor(x, z, y, civ, alt) {
-  const g = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c }),
+  const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 }),
     part = (geo, c, py, head) => { const m = new THREE.Mesh(geo, M(c)); m.position.y = py; m.userData = { en: g, head }; g.add(m); return m; };
   const ms = [
     part(new THREE.BoxGeometry(.45, .9, .28), civ ? 0x2b5d8a : 0x6b2b2b, .95),
@@ -56,11 +57,12 @@ function mkActor(x, z, y, civ, alt) {
 function buildTown() {
   town.clear(); boxes = []; walls = [];
   OBSTACLES.forEach(([x, z, bw, d, h, c]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), new THREE.MeshLambertMaterial({ color: c }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: .9 }));
     m.position.set(x, h / 2, z); town.add(m); walls.push(m); boxes.push([x - bw / 2, x + bw / 2, z - d / 2, z + d / 2]);
   });
   actors = ENEMY_POINTS.map(([x, z, y, ax, az]) => mkActor(x, z, y, 0, [ax, az])).concat(CIVILIAN_POINTS.map(([x, z, y]) => mkActor(x, z, y, 1)));
   mates = [mkMate(0), mkMate(1)];
+  applyShadows(town);
 }
 
 function start() {

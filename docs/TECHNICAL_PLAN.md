@@ -1,7 +1,16 @@
 # TacSim — Technical Implementation Plan (Phase 1)
 
-Status: **proposal, awaiting approval.** Nothing in this document has been implemented yet.
+Status: **approved 2026-12-13** (all six decisions in §11, with the recommended options).
 Date: 2026-12-13
+
+## Progress
+
+| Phase | State | Notes |
+|---|---|---|
+| 2a Foundation | Done | ES modules + Vite + three.js r187, all modes ported (smoke test identical), mouse-look with pointer lock |
+| 2b Visual foundation | Done | Neutral tone mapping, sky with clouds, equatorial sun path and time of day, moon and stars, sun shadows, PBR materials with sky image lighting, quality tiers, glTF/Draco/KTX2/meshopt asset manager with loading screen, performance meter. Post-processing (SMAA, ambient occlusion) is not added yet |
+| 3 Environments | Next | First kit: rural hillside village |
+
 
 ---
 

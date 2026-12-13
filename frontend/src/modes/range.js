@@ -6,6 +6,7 @@ import { POS } from "../data/weapons.js";
 import { groups, raycaster } from "../render/scene.js";
 import { hud } from "../ui/panel.js";
 import { fibua } from "./fibua.js";
+import { applyShadows } from "../render/environment.js";
 
 const range = groups.range;
 let targets = [], targetMeshes = [];
@@ -18,10 +19,10 @@ export function buildRange() {
   [[-4, -15], [0, -25], [4, -35]].forEach(([x, z], i) => {
     const g = new THREE.Group();
     [[.5, 0xffffff, 1], [.33, 0x1e88e5, 5], [.17, 0xd32f2f, 10]].forEach(([r, c, p], j) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshStandardMaterial({ color: c, roughness: .9, side: THREE.DoubleSide }));
       m.position.z = j * .002; m.userData.pts = p; g.add(m); targetMeshes.push(m);
     });
-    const pole = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), new THREE.MeshLambertMaterial({ color: 0x5d4037 }));
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.3, .06), new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: .9 }));
     pole.position.y = -.95; g.add(pole);
     g.scale.setScalar(k); g.position.set(x * k, 1.5 * k, z * k);
     g.userData = { x0: x * k, sp: .4 + i * .15, ph: i * 2, amp: 7 * k };
@@ -29,6 +30,7 @@ export function buildRange() {
   });
   const line = new THREE.Mesh(new THREE.BoxGeometry(14, .02, .1), new THREE.MeshBasicMaterial({ color: 0xd32f2f }));
   line.position.set(0, .01, -2); range.add(line);
+  applyShadows(range);
 }
 
 export function moveTargets(t) {

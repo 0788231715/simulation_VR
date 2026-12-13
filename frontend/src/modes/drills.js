@@ -5,6 +5,7 @@ import { snd } from "../core/audio.js";
 import { PART_SHAPES } from "../data/weapons.js";
 import { groups, raycaster } from "../render/scene.js";
 import { task } from "../ui/panel.js";
+import { applyShadows } from "../render/environment.js";
 
 const bench = groups.bench;
 let parts = [];
@@ -16,7 +17,7 @@ const benchPos = m => {
 
 export function buildBench() {
   bench.clear(); parts = [];
-  const table = new THREE.Mesh(new THREE.BoxGeometry(3.2, .06, 1.4), new THREE.MeshLambertMaterial({ color: 0x6d4c41 }));
+  const table = new THREE.Mesh(new THREE.BoxGeometry(3.2, .06, 1.4), new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: .9 }));
   table.position.set(0, .9, -1.25); bench.add(table);
   st.w.parts.forEach((p, i) => {
     const s = PART_SHAPES[i],
@@ -25,6 +26,7 @@ export function buildBench() {
     if (s[0] === "c") m.rotation.z = Math.PI / 2;
     m.userData = { i, out: st.mode === "asm" }; m.position.copy(benchPos(m)); bench.add(m); parts.push(m);
   });
+  applyShadows(bench);
 }
 
 // Index of the part the trainee must pick next, or -1 when finished

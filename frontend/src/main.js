@@ -10,6 +10,10 @@ import { fibua } from "./modes/fibua.js";
 import { setMode } from "./modes/router.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
+import { initQuality, quality, saveQualityChoice } from "./render/quality.js";
+import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups } from "./render/environment.js";
+import { assets } from "./assets/assetManager.js";
+import { updateStats, showStats, perf } from "./ui/stats.js";
 import { setupControls, wireButtons, trigger, keyboardAim, keyboardMove, readGamepad, gamepadAim, deadzone, mouse } from "./input/controls.js";
 
 $("rules").innerHTML = RULES.map(r => "<li>" + r + "</li>").join("");
@@ -17,9 +21,25 @@ setupControls();
 setupXR(trigger);
 wireButtons();
 
+// ----- View settings: time of day, graphics quality, performance meter
+initQuality(renderer);
+$("qual").value = quality.choice;
+$("qual").options[0].text = "Auto (" + quality.settings.label + ")";
+setTimeOfDay(TIMES.morning);
+applyQuality();
+$("qual").onchange = e => { saveQualityChoice(e.target.value); applyQuality(); e.target.blur(); };
+$("tod").onchange = e => {
+  const v = e.target.value; clockState.live = v === "live";
+  if (!clockState.live) setTimeOfDay(TIMES[v]);
+  clockT = 0; e.target.blur();
+};
+$("perf").onchange = e => showStats(e.target.checked);
+const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor(h % 1 * 60)).padStart(2, "0");
+let clockT = 0;
+
 renderer.setAnimationLoop(now => {
   timer.update(now);
-  const dt = Math.min(timer.getDelta(), .1), t = timer.getElapsed(), vp = renderer.xr.isPresenting;
+  const raw = timer.getDelta(), dt = Math.min(raw, .1), t = timer.getElapsed(), vp = renderer.xr.isPresenting;
   if (vp !== st.wasVR) { st.wasVR = vp; attach(); menu.visible = vp; }
 
   const gp = readGamepad();
@@ -46,8 +66,14 @@ renderer.setAnimationLoop(now => {
   if ((keys.Space || gp.B(7) || mouse.firing) && groups.range.visible && st.acked) { cam.getWorldPosition(v1); cam.getWorldDirection(v2); fire(v1, v2); }
   if (st.mode === "move" || st.mode === "test") moveTargets(t);
   updateBench(dt, t, $("hint").checked);
+  updateEnvironment(dt, t);
+  clockT -= dt; if (clockT <= 0) { clockT = .5; $("clock").textContent = "Simulated time " + hhmm(clockState.hours) + " (sun " + Math.round(sunElevation()) + "°)"; }
   renderer.render(scene, cam);
+  updateStats(raw);
 });
+
+// Read-only handle for tests and for checking the scene from the browser console.
+window.TacSim = { st, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups };
 
 connectSharedBoard();
 refreshServerBoard();
