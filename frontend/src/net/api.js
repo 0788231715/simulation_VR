@@ -9,6 +9,14 @@ export const TacAPI = {
       return r.ok ? await r.json() : null;
     } catch (e) { return null; }
   },
+  // The open exercise the instructor assigned to this trainee name (environment, weather, time, activities), or null.
+  async exercise(name) {
+    if (!this.on || !name) return null;
+    try {
+      const r = await fetch("/api/exercises/active?soldier=" + encodeURIComponent(name));
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  },
   async leaderboard() {
     if (!this.on) return [];
     try {

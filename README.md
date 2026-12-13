@@ -49,8 +49,40 @@ cd backend
 ```
 
 - Trainer: http://localhost:8000/
-- Dashboard: http://localhost:8000/dashboard/
+- Dashboard: http://localhost:8000/dashboard/ (log in; see below)
 - API health: http://localhost:8000/api/health
+
+At start-up the server brings the database schema up to date (Alembic migrations in `backend/migrations/`).
+Existing results are kept, and the database file is first copied to `tacsim.db.bak-<UTC time>` whenever a migration is pending.
+
+### Instructor accounts
+
+Create the first instructor account on the server machine (the password is asked for twice and not shown):
+
+```powershell
+cd backend
+.venv\Scripts\python -m app.cli create-user <username> --role instructor --name "Display name"
+```
+
+Further accounts (instructors and trainees) are made in the dashboard under **Accounts**. Passwords need at
+least 10 characters.
+
+### Instructor dashboard
+
+- **Results:** every saved result, filtered by name, mode or exercise; CSV download.
+- **Trainees:** the trainee list (name as typed in the trainer, group). A result is linked to a trainee
+  when the name typed in the trainer matches, without regard to capital letters. Per-trainee summary and CSV.
+- **Exercises:** plan a session (environment, weather, time of day, activities, date), assign trainees or a
+  whole group, then set it to **Open**. When an assigned trainee types their name in the trainer, it applies the
+  exercise's environment, weather and time and shows the exercise title and activities. Their results are
+  linked to the exercise, and the participation table (refreshed every 5 s) shows who has done what.
+  Closing the exercise stops the linking.
+- **Equipment:** inventory of inert training models and aids, status, inspections (a checklist the unit
+  edits to match its own inspection orders; the starting items are generic record-keeping prompts) and
+  maintenance records.
+- **Accounts:** create accounts, link a trainee account to its trainee record, deactivate, reset passwords.
+
+A trainee account sees only **My results** (their own linked results and CSV).
 
 Opening `frontend/dist/index.html` directly as a file also works; scores are then kept in the browser only.
 
@@ -114,6 +146,19 @@ $env:BASE="http://localhost:8000/"; npm run smoke     # full run, about 1 minute
 
 The smoke test uses the real GPU. `SOFTWARE=1` forces software WebGL, which is much slower, so the timed checks may fail.
 
+Dashboard browser test: it adds trainees, an exercise and equipment, so run the server on a throwaway
+database and make an instructor account there first:
+
+```powershell
+cd backend
+$env:TACSIM_DATABASE_URL="sqlite+aiosqlite:///C:/temp/e2e.db"
+.venv\Scripts\python -m app.cli create-user e2e_inst --role instructor
+.venv\Scripts\python -m uvicorn app.main:app --port 8000      # in the same window
+# second window:
+cd frontend
+$env:BASE="http://localhost:8000/"; $env:INST_USER="e2e_inst"; $env:INST_PASS="<password>"; node tests/dashboard.mjs
+```
+
 ## Configuration
 
 Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committed):
@@ -121,6 +166,10 @@ Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committe
 | Variable | Default |
 |---|---|
 | `TACSIM_DATABASE_URL` | `sqlite+aiosqlite:///./tacsim.db` |
+| `TACSIM_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` (the Vite dev server; same-origin calls always work) |
+| `TACSIM_SESSION_HOURS` | `12` (how long a login lasts) |
+| `TACSIM_COOKIE_SECURE` | `false` (set `true` when the server is behind HTTPS) |
+| `TACSIM_BACKUP_BEFORE_MIGRATE` | `true` |
 
 ## API
 
@@ -128,9 +177,21 @@ Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committe
 |---|---|---|
 | GET | `/api/health` | Health check |
 | POST | `/api/sessions` | Save a session; accuracy and rating are computed on the server |
-| GET | `/api/sessions?limit&soldier&mode` | List sessions, newest first |
-| GET | `/api/leaderboard?mode&limit` | Top scores for a mode |
-| GET | `/api/soldiers/{name}/summary` | Session count, average accuracy, best score |
+| GET | `/api/sessions?limit&soldier&mode&trainee_id&exercise_id` | List sessions, newest first (login; a trainee gets only their own) |
+| GET | `/api/leaderboard?mode&limit` | Top scores for a mode (public: the trainer's score board) |
+| GET | `/api/soldiers/{name}/summary` | Session count, average accuracy, best score (login) |
+| GET | `/api/exercises/active?soldier=` | The open exercise assigned to this trainee name, or `null` (public: used by the trainer) |
+| POST | `/api/auth/login`, `/api/auth/logout` | Log in (sets an HttpOnly cookie) and out |
+| GET | `/api/auth/me` | The logged-in account |
+| POST | `/api/auth/password` | Change own password (logs out other devices) |
+| GET, POST, PATCH | `/api/users`, `/api/trainees`, `/api/exercises`, `/api/equipment` | Instructor only |
+| POST, DELETE | `/api/exercises/{id}/assign[/{trainee_id}]` | Assign or remove trainees (instructor) |
+| GET | `/api/exercises/{id}/participation` | Assigned trainees and their progress (instructor) |
+| GET, POST | `/api/equipment/{id}/inspections`, `/api/equipment/{id}/maintenance` | Equipment records (instructor) |
+| GET | `/api/trainees/{id}/summary` | Results by mode (instructor, or the trainee themself) |
+| GET | `/api/reports/sessions.csv?trainee_id&exercise_id&mode` | CSV report (a trainee gets only their own) |
+
+Scripts may send the login token as `Authorization: Bearer <token>` instead of the cookie.
 
 Validation on `POST /api/sessions`: `hits` may not exceed `shots`; in `details`, `outcome` must be a
 string and `hits_taken`, `civilians_hit`, `enemies_left` must be non-negative integers.
@@ -138,7 +199,16 @@ Timestamps are returned in UTC (ISO 8601 with `Z`).
 
 ## Security note
 
-There is no authentication yet and CORS is open. Run on a local machine only.
+- Passwords are stored as scrypt hashes; login tokens are random and stored only as SHA-256 hashes; the login
+  cookie is HttpOnly and SameSite=Strict. After 5 wrong passwords for a username, logins for it are refused
+  for 5 minutes. Deactivating an account or resetting its password ends its sessions.
+- CORS allows only the origins in `TACSIM_CORS_ORIGINS`.
+- Saving a result (`POST /api/sessions`), the leaderboard and the exercise lookup stay open without login,
+  because the trainer has no login. Anyone who can reach the server can therefore post results under any
+  name. Run it on a trusted local network, not on the open internet.
+- There is no HTTPS in the app itself. On a network, put it behind an HTTPS reverse proxy and set
+  `TACSIM_COOKIE_SECURE=true`.
+- CSV reports neutralise spreadsheet formulas in text cells.
 
 ## Third-party assets
 

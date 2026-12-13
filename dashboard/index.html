@@ -1,34 +1,136 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TacSim Instructor Dashboard</title>
-<style>
-body{font-family:"Segoe UI",Arial,sans-serif;margin:20px;background:#10150d;color:#e8eedf}
-h1{margin:0 0 12px} .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
-input,select{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:4px;padding:6px 10px;font:inherit}
-.card{background:#182014;border:1px solid #3a4533;border-radius:6px;padding:8px 14px}
-table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #2c3626;padding:6px 10px;text-align:left}
-th{color:#8fc46a}
-</style></head><body>
-<h1>TacSim Instructor Dashboard</h1>
-<div class="row">
-  <input id="f" placeholder="Filter by soldier" aria-label="Filter by soldier">
-  <select id="m" aria-label="Mode"><option value="">All modes</option><option value="test">Test</option><option value="fibua">FIBUA</option></select>
-  <div class="card">Sessions: <b id="n">0</b></div><div class="card">Average accuracy: <b id="avg">-</b></div>
-</div>
-<table><thead><tr><th>Time</th><th>Soldier</th><th>Weapon</th><th>Mode</th><th>Position</th><th>Score</th><th>Accuracy</th><th>Rating</th></tr></thead><tbody id="tb"></tbody></table>
-<script>
-const $=id=>document.getElementById(id);
-async function load(){
-  const q=new URLSearchParams({limit:100});
-  if($("f").value.trim())q.set("soldier",$("f").value.trim());
-  if($("m").value)q.set("mode",$("m").value);
-  const a=await (await fetch("/api/sessions?"+q)).json(),tb=$("tb");
-  tb.replaceChildren();
-  a.forEach(s=>{const tr=document.createElement("tr");
-    [new Date(s.created_at).toLocaleString(),s.soldier,s.weapon,s.mode,s.position,s.score,s.accuracy+"%",s.rating]
-      .forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});
-  $("n").textContent=a.length;
-  $("avg").textContent=a.length?(a.reduce((x,s)=>x+s.accuracy,0)/a.length).toFixed(1)+"%":"-";
-}
-$("f").oninput=load;$("m").onchange=load;load();setInterval(load,10000);
-</script></body></html>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22none%22 stroke=%22%233f6b2a%22 stroke-width=%222%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%221.5%22 fill=%22%233f6b2a%22/%3E%3C/svg%3E">
+</head><body>
+<header>
+  <h1>TacSim Instructor Dashboard</h1>
+  <span class="tag">Simulated training environments only</span>
+  <span id="who"></span>
+  <button id="pwBtn" class="ghost" hidden>Change password</button>
+  <button id="outBtn" class="ghost" hidden>Log out</button>
+</header>
+
+<section id="login" hidden>
+  <form id="loginForm" class="card narrow">
+    <h2>Log in</h2>
+    <label>Username <input id="lu" autocomplete="username" required maxlength="40"></label>
+    <label>Password <input id="lp" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <button type="submit">Log in</button>
+    <p class="err" id="lerr" role="alert"></p>
+    <p class="muted">Instructor accounts are created on the server: <code>python -m app.cli create-user &lt;name&gt; --role instructor</code></p>
+  </form>
+</section>
+
+<nav id="tabs" hidden>
+  <button data-tab="results">Results</button>
+  <button data-tab="trainees" class="inst">Trainees</button>
+  <button data-tab="exercises" class="inst">Exercises</button>
+  <button data-tab="equipment" class="inst">Equipment</button>
+  <button data-tab="accounts" class="inst">Accounts</button>
+</nav>
+
+<main>
+<section id="results" class="tab" hidden>
+  <div class="row">
+    <input id="f" placeholder="Filter by name" aria-label="Filter by name" class="inst">
+    <select id="m" aria-label="Mode"><option value="">All modes</option><option value="test">Test</option><option value="fibua">FIBUA</option></select>
+    <select id="rx" aria-label="Exercise" class="inst"><option value="">All exercises</option></select>
+    <div class="card">Sessions: <b id="n">0</b></div><div class="card">Average accuracy: <b id="avg">-</b></div>
+    <a id="csv" class="btn" href="/api/reports/sessions.csv">Download CSV</a>
+  </div>
+  <table><thead><tr><th>Time</th><th>Name</th><th>Weapon</th><th>Mode</th><th>Position</th><th>Score</th><th>Accuracy</th><th>Rating</th><th>Exercise</th></tr></thead><tbody id="tb"></tbody></table>
+</section>
+
+<section id="trainees" class="tab" hidden>
+  <form id="tForm" class="row">
+    <input id="tn" placeholder="Name (as typed in the trainer)" required maxlength="40" aria-label="Trainee name">
+    <input id="tg" placeholder="Group / course" maxlength="60" aria-label="Group">
+    <button type="submit">Add trainee</button><span class="err" id="terr" role="alert"></span>
+  </form>
+  <p class="muted">Results are linked to a trainee when the name typed in the trainer matches (capital letters do not matter).</p>
+  <table><thead><tr><th>Name</th><th>Group</th><th>Account</th><th>Active</th><th>Results</th><th></th></tr></thead><tbody id="ttb"></tbody></table>
+  <div id="tsum" class="card" hidden></div>
+</section>
+
+<section id="exercises" class="tab" hidden>
+  <form id="eForm" class="card">
+    <h2>Plan an exercise</h2>
+    <div class="row">
+      <label>Title <input id="et" required maxlength="100"></label>
+      <label>Date <input id="ed" type="date"></label>
+      <label>Environment <select id="ee"><option value="village">Rural hillside village (fictional)</option><option value="plain">Plain training ground</option></select></label>
+      <label>Weather <select id="ew"><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Morning mist</option><option value="rain">Rain</option></select></label>
+      <label>Time <select id="eh"><option value="dawn">Dawn</option><option value="morning" selected>Morning</option><option value="midday">Midday</option><option value="afternoon">Afternoon</option><option value="dusk">Dusk</option><option value="night">Night</option><option value="live">Live cycle</option></select></label>
+    </div>
+    <fieldset class="row" id="ea"><legend>Activities</legend></fieldset>
+    <label>Notes <textarea id="en" maxlength="2000" rows="2"></textarea></label>
+    <button type="submit">Create exercise</button><span class="err" id="eerr" role="alert"></span>
+  </form>
+  <table><thead><tr><th>Date</th><th>Title</th><th>Setting</th><th>Activities</th><th>Status</th><th></th></tr></thead><tbody id="etb"></tbody></table>
+  <div id="edetail" class="card" hidden>
+    <h2 id="edTitle"></h2>
+    <div class="row"><span>Status:</span>
+      <button data-status="planned" class="ghost">Planned</button><button data-status="open" class="ghost">Open (trainer picks it up)</button><button data-status="closed" class="ghost">Closed</button>
+      <a id="ecsv" class="btn">Download results CSV</a>
+    </div>
+    <div class="row"><select id="eAdd" aria-label="Trainee to assign"></select><button id="eAddBtn">Assign trainee</button><button id="eAddGroup" class="ghost">Assign whole group</button></div>
+    <h3>Participation <span class="muted" id="eLive"></span></h3>
+    <table><thead><tr><th>Trainee</th><th>Group</th><th>Sessions</th><th>Done</th><th>Still to do</th><th>Best score</th><th>Last result</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
+  </div>
+</section>
+
+<section id="equipment" class="tab" hidden>
+  <p class="muted">Inventory of inert training models and training aids.</p>
+  <form id="qForm" class="row">
+    <select id="qk" aria-label="Kind"><option value="ak47">AK-47 (inert training model)</option><option value="smg">SMG (inert training model)</option><option value="faz">FAZ (inert training model)</option><option value="mmg">MMG (inert training model)</option><option value="mortar">81 mm mortar (inert training model)</option><option value="other">Other training aid</option></select>
+    <input id="ql" placeholder="Inventory number" required maxlength="60" aria-label="Inventory number">
+    <input id="qloc" placeholder="Location" maxlength="60" aria-label="Location">
+    <button type="submit">Add item</button><span class="err" id="qerr" role="alert"></span>
+  </form>
+  <table><thead><tr><th>Inventory no.</th><th>Kind</th><th>Status</th><th>Location</th><th></th></tr></thead><tbody id="qtb"></tbody></table>
+  <div id="qdetail" class="card" hidden>
+    <h2 id="qdTitle"></h2>
+    <div class="cols">
+      <form id="iForm">
+        <h3>Record an inspection</h3>
+        <p class="muted">Checklist items are the unit's own; edit them to match its inspection orders.</p>
+        <div id="iList"></div>
+        <div class="row"><input id="iNew" placeholder="Add checklist item" maxlength="120" aria-label="New checklist item"><button type="button" id="iNewBtn" class="ghost">Add</button></div>
+        <label>Notes <textarea id="iNotes" maxlength="2000" rows="2"></textarea></label>
+        <button type="submit">Save inspection</button><span class="muted" id="iRes"></span>
+      </form>
+      <form id="mForm">
+        <h3>Record maintenance</h3>
+        <label>Action taken <textarea id="mAct" required maxlength="2000" rows="2"></textarea></label>
+        <button type="submit">Save</button>
+      </form>
+    </div>
+    <h3>History</h3>
+    <table><thead><tr><th>Time</th><th>Type</th><th>Detail</th></tr></thead><tbody id="htb"></tbody></table>
+  </div>
+</section>
+
+<section id="accounts" class="tab" hidden>
+  <form id="uForm" class="row">
+    <input id="uu" placeholder="Username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.\-]+" aria-label="Username" autocomplete="off">
+    <input id="un" placeholder="Display name" maxlength="80" aria-label="Display name">
+    <select id="ur" aria-label="Role"><option value="trainee">Trainee</option><option value="instructor">Instructor</option></select>
+    <select id="ut" aria-label="Linked trainee"><option value="">(no trainee record)</option></select>
+    <input id="up" type="password" placeholder="Password (10+ characters)" required minlength="10" maxlength="200" aria-label="Password" autocomplete="new-password">
+    <button type="submit">Create account</button><span class="err" id="uerr" role="alert"></span>
+  </form>
+  <table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th></th></tr></thead><tbody id="utb"></tbody></table>
+</section>
+</main>
+
+<dialog id="pwDlg"><form method="dialog" id="pwForm">
+  <h2>Change password</h2>
+  <label>Current password <input id="po" type="password" required autocomplete="current-password"></label>
+  <label>New password (10+ characters) <input id="pn" type="password" required minlength="10" autocomplete="new-password"></label>
+  <div class="row"><button id="pwSave" value="save">Save</button><button value="cancel" class="ghost" formnovalidate>Cancel</button></div>
+  <p class="err" id="pwErr" role="alert"></p>
+</form></dialog>
+<script src="app.js"></script>
+</body></html>

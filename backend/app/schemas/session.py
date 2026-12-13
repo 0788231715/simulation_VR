@@ -47,6 +47,8 @@ class SessionOut(SessionBase):
     accuracy: float
     rating: str
     created_at: datetime
+    trainee_id: int | None = None
+    exercise_id: int | None = None
 
     @field_validator("created_at")
     @classmethod

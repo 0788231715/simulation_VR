@@ -1,0 +1,22 @@
+"""Test helpers: create accounts directly in the test database."""
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+from app.auth.security import hash_password
+
+PASSWORD = "correct horse battery"
+
+
+def db_path() -> str:
+    return os.environ["TACSIM_DATABASE_URL"].split(":///", 1)[1]
+
+
+def make_user(username: str, role: str, password: str = PASSWORD) -> int:
+    with sqlite3.connect(db_path()) as db:
+        row = db.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+        if row:
+            return row[0]
+        cur = db.execute("INSERT INTO users (username, display_name, role, password_hash, active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                         (username, username.title(), role, hash_password(password), datetime.now(timezone.utc).isoformat(" ")))
+        return cur.lastrowid

@@ -28,6 +28,11 @@ const browser = await chromium.launch({ channel: "chrome", headless: true,
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on("pageerror", e => errors.push("pageerror: " + e.message));
 page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+// Results the trainer posts (reading them back needs an instructor login since Phase 6, so watch the replies)
+const savedSessions = [];
+page.on("response", async r => {
+  if (r.request().method() === "POST" && new URL(r.url()).pathname === "/api/sessions" && r.status() === 201) savedSessions.push(await r.json().catch(() => ({})));
+});
 
 const text = sel => page.locator(sel).innerText().catch(() => "");
 const shot = async name => { if (OUT) await page.screenshot({ path: path.join(OUT, name + ".png") }); };
@@ -168,7 +173,7 @@ try {
     check("test result shown", /Result: -?\d+ points/.test(t), t.split("\n")[1] || "");
     if (BASE) {
       await wait(800);
-      const rows = await (await fetch(new URL("/api/sessions?soldier=SmokeTester&mode=test", BASE))).json();
+      const rows = savedSessions.filter(s => s.soldier === "SmokeTester" && s.mode === "test" && s.id > 0);
       check("test result saved to API", rows.length >= 1, `${rows.length} row(s)`);
       check("leaderboard shown", /Unit scoreboard/.test(await text("#task")));
     }

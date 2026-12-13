@@ -10,6 +10,7 @@ import { updateBench, partUnder, neededPart } from "./modes/drills.js";
 import { viewer } from "./equipment/viewer.js";
 import { fibua } from "./modes/fibua.js";
 import { setMode } from "./modes/router.js";
+import { TacAPI } from "./net/api.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
 import { initQuality, quality, saveQualityChoice } from "./render/quality.js";
@@ -57,6 +58,29 @@ $("env").onchange = e => {
   setEnvironment(e.target.value); e.target.blur(); addVillagers();
   if (st.mode === "fibua") setMode("fibua");   // rebuild the town in the new style
 };
+// Planned exercise (Phase 6): if the name typed matches a trainee assigned to an open exercise, use the
+// instructor's environment, weather and time of day. The trainee can still change them afterwards.
+const ACT = { stand: "Standing targets", move: "Moving targets", dis: "Disassemble", asm: "Assemble", test: "Test", fibua: "FIBUA" };
+let exerciseFor = "";
+async function checkExercise() {
+  const n = $("sn").value.trim();
+  if (n === exerciseFor) return;
+  exerciseFor = n;
+  const ex = await TacAPI.exercise(n), row = $("exrow");
+  if (n !== exerciseFor) return;   // the name changed while waiting
+  st.exercise = ex;
+  if (!ex) { row.hidden = true; row.textContent = ""; return; }
+  for (const [id, v] of [["env", ex.environment], ["wx", ex.weather], ["tod", ex.time_of_day]]) {
+    const el = $(id);
+    if ([...el.options].some(o => o.value === v) && el.value !== v) { el.value = v; el.dispatchEvent(new Event("change")); }
+  }
+  row.textContent = "Exercise: " + ex.title + ". Set by your instructor: " + $("env").selectedOptions[0].text + ", " +
+    $("wx").selectedOptions[0].text + ", " + $("tod").selectedOptions[0].text + "." +
+    (ex.activities.length ? " Activities: " + ex.activities.map(a => ACT[a] || a).join(", ") + "." : "");
+  row.hidden = false;
+}
+$("sn").addEventListener("change", checkExercise);
+$("sn").addEventListener("blur", checkExercise);
 // Ambient sound may only start after a click; the safety-rules button is the first one.
 $("eqvBtn").onclick = e => { e.target.blur(); viewer.show(st.held); };
 $("ok").addEventListener("click", () => { if ($("amb").checked) startAmbience(); });

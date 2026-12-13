@@ -5,11 +5,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from helpers import PASSWORD, make_user
 
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as c:  # `with` runs the lifespan, which creates the tables
+    # `with` runs the lifespan, which applies the migrations. Listing results needs an instructor login (Phase 6).
+    with TestClient(app) as c:
+        make_user("inst_api", "instructor")
+        assert c.post("/api/auth/login", json={"username": "inst_api", "password": PASSWORD}).status_code == 200
         yield c
 
 

@@ -17,7 +17,14 @@ async def get_db():
 
 
 async def init_db():
-    import app.models.session  # noqa: F401  (registers the table)
+    """Apply schema migrations (Alembic). Replaces create_all; existing databases are kept and backed up first."""
+    import asyncio
+    import logging
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    import app.models.platform  # noqa: F401  (registers the tables)
+    import app.models.session  # noqa: F401
+    from app.database.migrate import upgrade
+
+    result = await asyncio.to_thread(upgrade, settings.database_url, settings.backup_before_migrate)
+    if result["from"] != result["to"]:
+        logging.getLogger("tacsim").warning("Database migrated %s -> %s (backup: %s)", result["from"], result["to"], result["backup"])

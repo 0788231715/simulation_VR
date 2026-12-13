@@ -4,3 +4,4 @@ sqlalchemy[asyncio]
 aiosqlite
 pydantic-settings
 python-dotenv
+alembic>=1.16

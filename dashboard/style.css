@@ -1,0 +1,25 @@
+body{font-family:"Segoe UI",Arial,sans-serif;margin:0;background:#10150d;color:#e8eedf}
+header{display:flex;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid #2c3626;flex-wrap:wrap}
+h1{margin:0;font-size:22px} h2{margin:0 0 10px;font-size:18px} h3{margin:16px 0 8px;font-size:15px;color:#8fc46a}
+.tag{font-size:12px;background:#3a2a0e;color:#f3c46b;border:1px solid #6b5220;border-radius:3px;padding:2px 6px}
+#who{margin-left:auto;opacity:.85}
+main{padding:0 20px 30px}
+nav{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid #2c3626}
+nav button{border-radius:4px 4px 0 0;border-bottom:none;background:#141b10}
+nav button.on{background:#2a3a20;color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}
+input,select,textarea,button,.btn{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:4px;padding:6px 10px;font:inherit}
+button,.btn{cursor:pointer;background:#2f4524;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:#3d5a2f} button.ghost{background:#182014} button.ghost.on{background:#55752f;color:#fff}
+button.small{padding:2px 8px;font-size:13px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:#b9c4ad}
+fieldset{border:1px solid #3a4533;border-radius:4px} fieldset label{flex-direction:row;align-items:center;gap:4px}
+textarea{width:100%;box-sizing:border-box}
+.card{background:#182014;border:1px solid #3a4533;border-radius:6px;padding:8px 14px;margin:12px 0}
+.narrow{max-width:360px;margin:40px auto;display:flex;flex-direction:column;gap:10px}
+table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #2c3626;padding:6px 10px;text-align:left;vertical-align:top}
+th{color:#8fc46a} tr.sel td{background:#22301a}
+.err{color:#ff8a7a} .muted{color:#97a38b;font-size:13px} .ok{color:#8fc46a} .bad{color:#ff8a7a}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px} @media(max-width:800px){.cols{grid-template-columns:1fr}}
+.inst-hidden .inst{display:none!important}
+dialog{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:6px} dialog form{display:flex;flex-direction:column;gap:10px;min-width:300px}

@@ -6,7 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.auth import router as auth_router
+from app.api.platform import router as platform_router
 from app.api.sessions import router
+from app.config import settings
 from app.database.session import init_db
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,9 +22,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="TacSim", lifespan=lifespan)
-# Open CORS is fine for local development only. Restrict it before any network deployment.
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Browsers may call the API from the same origin and from the origins listed in settings (Vite dev server).
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
 app.include_router(router)
+app.include_router(auth_router)
+app.include_router(platform_router)
 app.mount("/dashboard", StaticFiles(directory=ROOT / "dashboard", html=True), name="dashboard")
 
 # The trainer is built by Vite into frontend/dist (`npm run build` in frontend/).

@@ -40,7 +40,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
 #eqvInfo{min-height:3.5em;border-left:3px solid var(--acc);padding-left:8px}
 #eqvRules{margin:0;padding-left:18px;font-size:12px}
 #eqvHelp{position:absolute;right:12px;bottom:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;pointer-events:none}
-#view{margin-top:6px;font-size:13px}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#clock{opacity:.8}
+#view{margin-top:6px;font-size:13px}#exrow{margin-top:6px;font-size:13px;background:rgba(40,70,30,.85);border:1px solid #6f9b4f;border-radius:4px;padding:4px 8px;display:block}#exrow[hidden]{display:none}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#clock{opacity:.8}
 #fps{position:fixed;z-index:2;right:10px;top:10px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:12px ui-monospace,Consolas,monospace}
 #loading{position:fixed;z-index:4;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}#loadtrack{margin-top:8px;width:260px;height:6px;background:var(--line);border-radius:3px}#loadbar{height:100%;width:0;background:var(--acc);border-radius:3px}
 #fl{position:fixed;inset:0;z-index:1;pointer-events:none;background:#c00;opacity:0}#mm{position:fixed;z-index:2;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:none;border:1px solid var(--line);border-radius:6px}
@@ -57,6 +57,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
     <label><input type="checkbox" id="hint" checked> Hint</label>
     <button id="saf">Safety rules</button><button id="eqvBtn">Equipment viewer</button><button id="vr">Enter VR</button>
   </div>
+  <div class="row" id="exrow" hidden></div>
   <div class="row" id="view">
     <label>Environment <select id="env" aria-label="Simulated environment"><option value="village">Rural hillside village</option><option value="plain">Plain training ground</option></select></label>
     <label>Weather <select id="wx" aria-label="Weather"><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Morning mist</option><option value="rain">Rain</option></select></label>
