@@ -1,4 +1,5 @@
 // TacSim trainer entry point: wires the modules together and runs the frame loop.
+import { loadPeople, makePerson } from "./characters/characters.js";
 import { st, keys, $ } from "./core/state.js";
 import { RULES, POS } from "./data/weapons.js";
 import { renderer, scene, cam, rig, groups, timer, v1, v2 } from "./render/scene.js";
@@ -13,6 +14,9 @@ import { menu, setupXR, xrMove } from "./input/xr.js";
 import { initQuality, quality, saveQualityChoice } from "./render/quality.js";
 import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups, setWeather, weather, daylight } from "./render/environment.js";
 import { setEnvironment, savedEnvironment, world } from "./world/environmentManager.js";
+import { populate, updateVillagers, villagers } from "./world/villagers.js";
+import { Vector3 } from "three";
+const eye = new Vector3();   // camera position, for villager detail
 import { wind } from "./world/vegetation.js";
 import { setTerrainQuality } from "./world/terrain.js";
 import { setAnisotropy } from "./world/materials.js";
@@ -44,9 +48,12 @@ $("wx").onchange = e => { setWeather(e.target.value); e.target.blur(); };
 $("amb").onchange = e => { setAmbience(e.target.checked); if (e.target.checked) startAmbience(); };
 $("env").value = savedEnvironment();
 setEnvironment($("env").value);
+// Villagers come after the environment (they need the character files; without them the village stays empty).
+const addVillagers = () => populate(world.group).catch(e => console.warn("TacSim: villagers not loaded.", e));
+addVillagers();
 applyAllQuality();
 $("env").onchange = e => {
-  setEnvironment(e.target.value); e.target.blur();
+  setEnvironment(e.target.value); e.target.blur(); addVillagers();
   if (st.mode === "fibua") setMode("fibua");   // rebuild the town in the new style
 };
 // Ambient sound may only start after a click; the safety-rules button is the first one.
@@ -77,13 +84,14 @@ renderer.setAnimationLoop(now => {
     if (gp.pad && !vp) { mx += deadzone(gp.pad.axes[0]); mz += deadzone(gp.pad.axes[1]); }
     if (vp) { const [a, b] = xrMove(); mx += a; mz += b; }
     fibua.update(dt, mx, mz);
-  }
+  } else if (st.mode === "fibua") fibua.update(dt, 0, 0);   // mission over: people still finish their animations
   if (st.rel > 0) { st.rel -= dt; if (st.rel <= 0) { st.ammo = st.w.mag; hud(); } }
   updateTest(dt);
   if ((keys.Space || gp.B(7) || mouse.firing) && groups.range.visible && st.acked) { cam.getWorldPosition(v1); cam.getWorldDirection(v2); fire(v1, v2); }
   if (st.mode === "move" || st.mode === "test") moveTargets(t);
   updateBench(dt, t, $("hint").checked);
   updateEnvironment(dt, t);
+  cam.getWorldPosition(eye); updateVillagers(dt, eye);
   wind.value = t; wind.strength.value = weather.wind;
   updateAmbience(t, daylight(), weather.wind, weather.rain);
   clockT -= dt; if (clockT <= 0) { clockT = .5; $("clock").textContent = "Simulated time " + hhmm(clockState.hours) + " (sun " + Math.round(sunElevation()) + "°)"; }
@@ -92,7 +100,7 @@ renderer.setAnimationLoop(now => {
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
+window.TacSim = { st, rig, cam, fibua, villagers, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
 
 connectSharedBoard();
 refreshServerBoard();

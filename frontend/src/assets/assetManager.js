@@ -39,5 +39,7 @@ export const assets = {
     const g = await this.loadGLTF(url);
     return { scene: cloneSkinned(g.scene), animations: g.animations };
   },
+  // Copy of an already loaded scene (skinned meshes get their own skeleton, geometry is shared).
+  cloneScene(scene) { return cloneSkinned(scene); },
   get cached() { return [...cache.keys()]; },
 };

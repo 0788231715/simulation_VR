@@ -25,7 +25,7 @@ export function task() {
     h = st.held ? "<b>Holding: " + w.name + "</b><br>Choose a firing position and a mode, or return the weapon."
       : "<b>Armoury</b><br>Click a weapon on the rack, or press its number (1 to 5), to take it. VR: aim and pull the trigger.";
   } else if (st.mode === "fibua") {
-    h = "<b>FIBUA: clear the town</b><br>" + (st.res || "WASD move, mouse or arrows aim, Space or left mouse button fire. Cross open streets quickly and use buildings and walls as cover. Lower positions are harder to hit. Enemies (armed, red) pop up, change position and fire only when they have a clear line to you. Do not shoot civilians (blue, unarmed): two civilian casualties fail the mission. Two buildings have rooms: clear them from the doorways. Your two teammates follow you and shoot visible enemies; press F to make them hold or follow. VR: thumbstick moves.");
+    h = "<b>FIBUA: clear the town</b><br>" + (st.res || "WASD move, mouse or arrows aim, Space or left mouse button fire. Cross open streets quickly and use buildings and walls as cover. Lower positions are harder to hit. Enemies (armed, red tops) pop up, change position and fire only when they have a clear line to you. Do not shoot civilians (unarmed, everyday clothes; blue in the simple-figure view): two civilian casualties fail the mission. Two buildings have rooms: clear them from the doorways. Your two teammates (olive green) follow you and shoot visible enemies; press F to make them hold or follow. VR: thumbstick moves.");
   } else if (st.mode === "test") {
     h = "<b>Test: " + name() + " | " + w.name + " | " + POS[st.pos].n + "</b><br>" + (st.res || "Follow the range commands. Fire only on FIRE (-5 for each early shot).") + board();
   } else {

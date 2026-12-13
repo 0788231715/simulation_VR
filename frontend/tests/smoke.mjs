@@ -95,6 +95,22 @@ try {
   await hold("KeyW", 800);
   await shot("06-fibua");
 
+  // Characters (Phase 4): animated people over the hit boxes when served; simple figures when opened from disk
+  if (await page.evaluate(() => !!(window.TacSim && TacSim.fibua && TacSim.fibua.actors))) {
+    const c = await page.evaluate(async () => {
+      for (let i = 0; i < 40 && !TacSim.fibua.mates.every(g => g.userData.person); i++) await new Promise(r => setTimeout(r, 250));
+      const A = TacSim.fibua.actors;
+      return { n: A.length, dressed: A.filter(g => g.userData.person).length, mates: TacSim.fibua.mates.filter(g => g.userData.person).length,
+        boxesHidden: A.filter(g => g.userData.person).every(g => g.userData.meshes.every(m => m.material.visible === false)),
+        hitVolumes: A.every(g => g.userData.meshes.length >= 3), villagers: TacSim.villagers.count };
+    });
+    if (FILE) check("simple figures used offline", c.dressed === 0 && c.hitVolumes, `${c.n} figures`);
+    else {
+      check("FIBUA people animated", c.dressed === c.n && c.mates === 2 && c.boxesHidden && c.hitVolumes, `${c.dressed}/${c.n} people, ${c.mates} teammates`);
+      check("villagers in the village", c.villagers >= 6, `${c.villagers} villagers`);
+    }
+  }
+
   // Test with range commands
   if (!QUICK) {
     await page.fill("#sn", "SmokeTester"); await page.evaluate(() => document.activeElement.blur());
@@ -154,8 +170,8 @@ try {
       accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [1, 1, 0] }] };
     const uri = "data:model/gltf+json;base64," + Buffer.from(JSON.stringify(gltf)).toString("base64");
     const loaded = await page.evaluate(async u => { const a = await TacSim.assets.instance(u); const b = await TacSim.assets.instance(u);
-      return { name: a.scene.children[0].name, distinct: a.scene !== b.scene, cached: TacSim.assets.cached.length }; }, uri);
-    check("asset manager loads glTF", loaded.name === "probe" && loaded.distinct && loaded.cached === 1, JSON.stringify(loaded));
+      return { name: a.scene.children[0].name, distinct: a.scene !== b.scene, cached: TacSim.assets.cached.filter(x => x === u).length }; }, uri);
+    check("asset manager loads glTF", loaded.name === "probe" && loaded.distinct && loaded.cached === 1, JSON.stringify(loaded));   // cached: copies of the probe URL in the cache (must be 1)
     check("loading screen hidden after load", !(await page.locator("#loading").isVisible()));
   }
 

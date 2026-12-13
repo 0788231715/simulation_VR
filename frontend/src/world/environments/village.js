@@ -121,6 +121,9 @@ export function build() {
   group.name = "env-village";
   const b = new Builder(), yards = [], placed = [], spots = { banana: [], eucalyptus: [], broadleaf: [], tufts: [] };
   const free = (x, z, r) => placed.every(([a, c, rr]) => Math.hypot(a - x, c - z) > r + rr);
+  // Where villagers can be (all outside the training areas and the range danger area): see world/villagers.js
+  const life = { routes: [], chats: [], work: [] };
+  const safe = (x, z) => !inDanger(x, z) && playMask(x, z) === 0;
 
   // Trading centre on the main road, west of the access track
   let shopIndex = 0;
@@ -130,6 +133,8 @@ export function build() {
     const y = footprintOk(sx, z0, 7, 9, rot);
     if (y === null || !free(sx, z0, 4.5)) continue;
     shop(b, sx, y, z0, rot, rnd, shopIndex++); placed.push([sx, z0, 4.5]);
+    // a spot in front of the shop for people chatting (between the veranda and the road)
+    const cz = z0 - side * 6.2; if (rnd() < .7) life.chats.push([sx + (rnd() - .5) * 3, cz, rot]);
   }
 
   // Homesteads along the roads, facing the road
@@ -163,6 +168,7 @@ export function build() {
       const px = gx + (rnd() - .5) * 12, pz = gz + (rnd() - .5) * 12;
       if (roadDist(px, pz) > 1.5 && playMask(px, pz) === 0 && !inDanger(px, pz)) spots.banana.push([px, pz]);
     }
+    if (rnd() < .5) { const [wx, wz] = back(10 + rnd() * 3, (rnd() - .5) * 6); if (safe(wx, wz) && roadDist(wx, wz) > 2) life.work.push([wx, wz, rnd() * 7]); }
     if (rnd() < .4) { const [tx, tz] = back(-6, (rnd() < .5 ? -1 : 1) * (w / 2 + 4)); if (playMask(tx, tz) === 0 && roadDist(tx, tz) > 3) spots.broadleaf.push([tx, tz]); }
   }
 
@@ -184,11 +190,24 @@ export function build() {
     if (!lane && !town && roadDist(x, z) > .8 && free(x, z, 0)) spots.tufts.push([x, z]);
   }
 
+  // Walking routes: road and footpath sections near the village centre, on the road edge, wholly in safe ground
+  for (const [w, pts] of ROADS) for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
+    if (Math.hypot((ax + bx) / 2, (az + bz) / 2) > 260 || len < 20) continue;
+    for (const side of [-1, 1]) {
+      const off = Math.max(.5, w / 2 - .7) * side, a = [ax + nx * off, az + nz * off], c = [bx + nx * off, bz + nz * off];
+      let ok = true; for (let t = 0; t <= 1; t += .05) ok = ok && safe(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t);
+      if (ok) life.routes.push([a, c]);
+    }
+  }
+  group.userData.life = life;
+  group.userData.height = height;
+
   const terrain = buildTerrain({ height, splat, center: [0, -25], mask: drawMask(yards) });
   terrain.name = "terrain";
   group.add(terrain, b.finish(), buildVegetation(spots, height));
   group.userData.stats = {
-    buildings: b.count, ...group.children[2].userData.stats, terrain: terrain.userData.stats,
+    buildings: b.count, ...group.children[2].userData.stats, lifeSpots: life.routes.length + life.chats.length + life.work.length, terrain: terrain.userData.stats,
     buildMs: Math.round(performance.now() - t0),
   };
   return group;

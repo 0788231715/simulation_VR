@@ -65,6 +65,12 @@ The second toolbar row controls the simulation view:
 - **Weather**: clear, overcast, morning mist or rain.
 - **Ambient sound**: wind, birds by day, crickets at night, rain (synthesised in the browser).
 
+People: the village has villagers walking the roads, chatting at the shops and working in their gardens
+(10 on Low, 16 on Medium, 24 on High), always outside the training areas and the range danger area.
+In FIBUA the opposing force (armed, red tops), civilians (unarmed, everyday clothes) and the two teammates
+(olive green) are animated people. Their hit areas are the same as before, so scores are unchanged.
+Opened from disk, the simple figures are used instead.
+
 - **Time**: dawn, morning, midday, afternoon, dusk, night, or a live cycle (1 real second = 1 simulated minute).
   The sun follows the equatorial path for central Rwanda (about 1.95° S) for today's date.
 - **Quality**: Auto picks a tier from the graphics chip (integrated GPUs such as Intel HD/UHD get Low).
@@ -74,7 +80,12 @@ The second toolbar row controls the simulation view:
 
 Measured on the development laptop (Intel HD Graphics 620): village environment, Low tier, 38–58 fps at 1280×720 and about 42 fps at 1920×1080 in the heaviest view (at 73% resolution).
 
-Opened from disk (file://), browsers block photo textures in WebGL, so the village uses plain colours. Run through the server for the full look.
+Opened from disk (file://), browsers block photo textures and model files, so the village uses plain colours and FIBUA uses
+the simple figures. Run through the server for the full look.
+
+Characters are rebuilt from the source packs (only needed when changing them):
+`node frontend/tools/build-characters.mjs "<Universal Base Characters[Standard] folder>" "<Universal Animation Library[Standard] folder>"`
+(see docs/ASSETS.md).
 
 Mouse aiming: on a range or in FIBUA, click the view to capture the mouse (Esc releases it).
 The left button fires like Space. Arrow keys, gamepad and VR controls are unchanged.
@@ -131,4 +142,4 @@ There is no authentication yet and CORS is open. Run on a local machine only.
 | `frontend/legacy/assets/three.min.js` (three.js r128) | MIT |
 | Vite (build tool, not shipped) | MIT |
 | Sky shader (`three/examples/jsm/objects/Sky.js`), Draco and Basis decoders (from three.js examples) | MIT / Apache-2.0 |
-| Textures (Poly Haven, CC0) and code-generated assets | See [docs/ASSETS.md](docs/ASSETS.md) |
+| Textures (Poly Haven, CC0), characters and animations (Quaternius, CC0), code-generated assets | See [docs/ASSETS.md](docs/ASSETS.md) |

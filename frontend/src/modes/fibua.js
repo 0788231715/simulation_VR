@@ -10,6 +10,7 @@ import { hud, task } from "../ui/panel.js";
 import { applyShadows } from "../render/environment.js";
 import { world } from "../world/environmentManager.js";
 import { materials, boxGeo, paint } from "../world/materials.js";
+import { loadPeople, makePerson, peopleAvailable } from "../characters/characters.js";
 
 const town = groups.town;
 const P = new THREE.Vector3();          // player head position, updated every frame
@@ -19,8 +20,9 @@ let actors = [], boxes = [], walls = [], mates = [];
 export const fibua = {
   hp: 100, taken: 0, civ: 0, over: false, flash: 0, mmT: 0, follow: true,
   left: () => actors.filter(g => g.userData.st !== "dead" && !g.userData.civ).length,
-  shootables: () => actors.filter(g => g.visible).flatMap(g => g.userData.meshes).concat(walls),
+  shootables: () => actors.filter(g => g.visible && g.userData.st !== "dead").flatMap(g => g.userData.meshes).concat(walls),
   hurt, start, update, toggleFollow,
+  get actors() { return actors; }, get mates() { return mates; },   // read-only views for tests and the trainer view
 };
 
 const blocked = (x, z) => boxes.some(([a, b, c, d]) => x > a - .35 && x < b + .35 && z > c - .35 && z < d + .35);
@@ -77,6 +79,59 @@ function buildTown() {
   actors = ENEMY_POINTS.map(([x, z, y, ax, az]) => mkActor(x, z, y, 0, [ax, az])).concat(CIVILIAN_POINTS.map(([x, z, y]) => mkActor(x, z, y, 1)));
   mates = [mkMate(0), mkMate(1)];
   applyShadows(town);
+  dress();
+}
+
+// ---- animated people over the hit boxes ------------------------------------------------------
+// The simple box figures stay as invisible hit volumes (same sizes and places, so scoring is unchanged);
+// an animated person is drawn on top. If the character files cannot be loaded (for example when the page is
+// opened from disk), the box figures stay visible.
+let dressing = 0;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const CIV_TOPS = [0x2f5d8a, 0xc9a227, 0x2e8b57, 0xe8e2d0, 0x6a3d7a, 0x1f7a8c, 0xd98c2b, 0x3c6e9e];
+const CIV_LOWS = [0x2b2b2b, 0x333a44, 0x4a3b2a, 0x1d3557, 0x6b6b6b, 0x2d4a6b];
+const OPFOR = { body: "male", shirt: 0x7a2420, trousers: 0x2f2f28, shoes: 0x1a1a1a, sleeves: true, rifle: true };   // red tops: the training cue
+const TEAM = { body: "male", shirt: 0x4b5a32, trousers: 0x4b5a32, shoes: 0x1a1a1a, sleeves: true, rifle: true };
+
+function dress() {
+  const id = ++dressing;
+  if (!peopleAvailable) return;
+  loadPeople().then(k => {
+    if (id !== dressing) return;            // the town was rebuilt meanwhile
+    actors.forEach(g => {
+      const civ = g.userData.civ, p = makePerson(k, civ ? { shirt: pick(CIV_TOPS), trousers: pick(CIV_LOWS), sleeves: Math.random() < .5 } : OPFOR);
+      if (civ) p.play(Math.random() < .6 ? "Idle_Talking_Loop" : "Idle_Loop", 0); else p.playSplit("Pistol_Aim_Neutral", "Idle_Loop", 0);
+      p.mixer.update(Math.random() * 3);   // not everyone in step
+      wear(g, p);
+    });
+    mates.forEach(g => { const p = makePerson(k, TEAM); p.playSplit("Pistol_Idle_Loop", "Idle_Loop", 0); wear(g, p); });
+  }).catch(e => console.warn("TacSim: characters not loaded, using simple figures.", e));
+}
+
+function wear(g, p) {
+  g.children.forEach(m => { if (m.isMesh) m.material.visible = false; });
+  g.add(p.root); g.userData.person = p;
+}
+
+function animatePeople(dt) {
+  actors.forEach(g => {
+    const u = g.userData, p = u.person; if (!p) return;
+    if (u.st === "dead") {
+      if (u.gone > 0 && (u.gone -= dt) <= 0) g.visible = false;
+    } else if (u.flinch > 0 && (u.flinch -= dt) <= 0) p.playSplit("Pistol_Aim_Neutral", "Idle_Loop", .2);
+    if (g.visible) p.update(dt, P);
+  });
+  mates.forEach(g => {
+    const u = g.userData, p = u.person; if (!p) return;
+    p.playSplit(u.aim > 0 ? "Pistol_Aim_Neutral" : "Pistol_Idle_Loop", u.moving ? "Jog_Fwd_Loop" : "Idle_Loop", .3);
+    p.update(dt, P);
+  });
+}
+
+// A person who is shot falls; the body stays a few seconds, then is removed. Returns true if animated.
+function fall(g) {
+  const p = g.userData.person; if (!p) return false;
+  p.play("Death01", .1); g.userData.gone = 3; return true;
 }
 
 function start() {
@@ -96,14 +151,16 @@ function report(outcome) {
 
 function hurt(g, d) {
   const u = g.userData;
+  if (u.st === "dead") return;              // a falling body cannot be hit again
   if (u.civ) {
-    fibua.civ++; u.st = "dead"; g.visible = false; snd(120, .4, "sawtooth", .25); say("Civilian casualty");
+    fibua.civ++; u.st = "dead"; if (!fall(g)) g.visible = false; snd(120, .4, "sawtooth", .25); say("Civilian casualty");
     if (fibua.civ >= 2) { fibua.over = true; st.res = "<b>Mission failed: civilian casualties.</b> Identify your target before you fire."; task(); report("civilian_casualties"); }
     hud(); return;
   }
   u.hp -= d; snd(700, .05, "square", .1);
+  if (u.hp > 0 && u.person) { u.person.play("Hit_Chest", .08); u.flinch = .55; }
   if (u.hp <= 0) {
-    u.st = "dead"; g.visible = false; snd(250, .2, "triangle");
+    u.st = "dead"; if (!fall(g)) g.visible = false; snd(250, .2, "triangle");
     if (!fibua.left()) {
       fibua.over = true;
       st.res = "<b>Area cleared in " + Math.round((performance.now() - st.t0) / 1000) + " s.</b> Hits taken: " + fibua.taken + ". Civilians hit: " + fibua.civ + ". Shots: " + st.shots + ", hits: " + st.hits + ".";
@@ -151,7 +208,9 @@ function updateMates(dt, yw) {
         if (!blocked(g.position.x, nz)) g.position.z = nz;
         g.rotation.y = Math.atan2(dx, dz);
       }
-    }
+      u.moving = dl > 1;
+    } else u.moving = false;
+    u.aim = Math.max(0, (u.aim || 0) - dt);
     u.f -= dt;
     if (u.f <= 0) {
       u.f = 1 + Math.random() * .6;
@@ -163,7 +222,7 @@ function updateMates(dt, yw) {
         }
       });
       if (best) {
-        g.rotation.y = Math.atan2(best.position.x - g.position.x, best.position.z - g.position.z);
+        g.rotation.y = Math.atan2(best.position.x - g.position.x, best.position.z - g.position.z); u.aim = 1.5;
         snd(140, .06, "sawtooth", .05); if (Math.random() < .35) hurt(best, 1);
       }
     }
@@ -176,7 +235,7 @@ function drawMinimap() {
   const X = x => (x + 30) * 2.5;
   mc.fillStyle = "#1d2618cc"; mc.fillRect(0, 0, 150, 150);
   boxes.forEach(([a, b, c, d], i) => { mc.fillStyle = OBSTACLES[i][4] > 3 ? "#8a8f94" : "#6f8f52"; mc.fillRect(X(a), X(c), (b - a) * 2.5, (d - c) * 2.5); });
-  actors.forEach(g => { if (g.visible) { mc.fillStyle = g.userData.civ ? "#ffd54f" : "#ff5252"; mc.beginPath(); mc.arc(X(g.position.x), X(g.position.z), 3, 0, 7); mc.fill(); } });
+  actors.forEach(g => { if (g.visible && g.userData.st !== "dead") { mc.fillStyle = g.userData.civ ? "#ffd54f" : "#ff5252"; mc.beginPath(); mc.arc(X(g.position.x), X(g.position.z), 3, 0, 7); mc.fill(); } });
   mates.forEach(g => { mc.fillStyle = "#7cfc00"; mc.fillRect(X(g.position.x) - 2, X(g.position.z) - 2, 4, 4); });
   cam.getWorldPosition(v1); cam.getWorldDirection(v2); const l = Math.hypot(v2.x, v2.z) || 1;
   mc.strokeStyle = mc.fillStyle = "#58a6ff"; mc.beginPath(); mc.arc(X(v1.x), X(v1.z), 3.5, 0, 7); mc.fill();
@@ -185,6 +244,7 @@ function drawMinimap() {
 
 // mx/mz: strafe and forward input (-1..1), from keyboard, gamepad or VR thumbstick.
 function update(dt, mx, mz) {
+  animatePeople(dt);
   if (fibua.over) return;
   const l = Math.hypot(mx, mz);
   if (l > .15) {

@@ -19,6 +19,20 @@ CC0 means public domain: no attribution is required, but authors are credited he
 | `weathered_brown_planks` | Doors, shutters, veranda posts | Dimitrios Savva, Rico Cilliers | [https://polyhaven.com/a/weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | CC0 1.0 |
 | `white_rough_plaster` | Plaster surface relief (normal map only) | Rob Tuytel | [https://polyhaven.com/a/white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) | CC0 1.0 |
 
+## Characters and animation (`frontend/public/assets/characters/`)
+
+Free "Standard" versions downloaded from quaternius.itch.io (December 2026). Both packs state CC0 1.0 in their
+included licence files. Built into web files by `frontend/tools/build-characters.mjs`: bodies simplified to about
+5k triangles, textures resized to 1024/512 JPEG, 15 of the 43 animation clips kept, meshopt compression.
+
+| File | Source pack | Author | Source | Licence |
+|---|---|---|---|---|
+| `male.glb`, `female.glb` | Universal Base Characters (Superhero_Male_FullBody, Superhero_Female_FullBody) | Quaternius | [quaternius.com/packs/universalbasecharacters.html](https://quaternius.com/packs/universalbasecharacters.html) | CC0 1.0 |
+| `animations.glb` | Universal Animation Library (UAL1_Standard.glb, no root motion) | Quaternius | [quaternius.com/packs/universalanimationlibrary.html](https://quaternius.com/packs/universalanimationlibrary.html) | CC0 1.0 |
+
+Clothing colours, skin tones and short hair are painted in a shader (`frontend/src/characters/characters.js`);
+no clothing models are used. The rifle carried by characters is the project's own inert procedural model.
+
 ## Generated in code (project-owned)
 
 | Asset | Where |
@@ -37,3 +51,6 @@ CC0 means public domain: no attribution is required, but authors are credited he
 | three.js r187, including Sky shader, loaders, Draco and Basis decoders | MIT / Apache-2.0 |
 | Vite (build only) | MIT |
 | Playwright Core (tests only) | Apache-2.0 |
+| glTF-Transform core/functions/extensions (asset build only) | MIT |
+| meshoptimizer (asset build only; the runtime decoder ships with three.js) | MIT |
+| sharp (asset build only) | Apache-2.0 |

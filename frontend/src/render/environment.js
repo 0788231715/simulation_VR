@@ -188,6 +188,7 @@ export function applyQuality() {
     renderer.shadowMap.type = q.shadowType;
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); });
   }
+  sun.shadow.radius = q.shadowBlur;   // softer shadow edges on higher tiers (r187 removed PCFSoftShadowMap)
   const cam = sun.shadow.camera, r = q.shadowRange;
   cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 1; cam.far = 200; cam.updateProjectionMatrix();
   if (sun.shadow.mapSize.x !== q.shadowSize) {

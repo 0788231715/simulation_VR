@@ -3,9 +3,9 @@
 import * as THREE from "three";
 
 export const TIERS = {
-  low: { label: "Low", anisotropy: 2, pixelRatio: 1, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowRange: 30, clouds: true, stars: 600 },
-  medium: { label: "Medium", anisotropy: 4, pixelRatio: 1.5, shadowSize: 2048, shadowType: THREE.PCFSoftShadowMap, shadowRange: 40, clouds: true, stars: 1500 },
-  high: { label: "High", anisotropy: 8, pixelRatio: 2, shadowSize: 4096, shadowType: THREE.PCFSoftShadowMap, shadowRange: 50, clouds: true, stars: 2500 },
+  low: { label: "Low", anisotropy: 2, pixelRatio: 1, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowBlur: 1, shadowRange: 30, clouds: true, stars: 600 },
+  medium: { label: "Medium", anisotropy: 4, pixelRatio: 1.5, shadowSize: 2048, shadowType: THREE.PCFShadowMap, shadowBlur: 2, shadowRange: 40, clouds: true, stars: 1500 },
+  high: { label: "High", anisotropy: 8, pixelRatio: 2, shadowSize: 4096, shadowType: THREE.PCFShadowMap, shadowBlur: 3, shadowRange: 50, clouds: true, stars: 2500 },
 };
 const KEY = "tacsim_quality";
 

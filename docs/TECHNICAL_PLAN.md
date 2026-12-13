@@ -10,7 +10,8 @@ Date: 2026-12-13
 | 2a Foundation | Done | ES modules + Vite + three.js r187, all modes ported (smoke test identical), mouse-look with pointer lock |
 | 2b Visual foundation | Done | Neutral tone mapping, sky with clouds, equatorial sun path and time of day, moon and stars, sun shadows, PBR materials with sky image lighting, quality tiers, glTF/Draco/KTX2/meshopt asset manager with loading screen, performance meter. Post-processing (SMAA, ambient occlusion) is not added yet |
 | 3 Environments | First environment done | Rural hillside village: graded terrain with hills and terraces, splat shader (grass, laterite, fields), murram roads, ~30 procedural houses and shops, banana groves, eucalyptus woodlots, grass, wind sway, weather (clear/overcast/mist/rain), synthesised ambient sound, environment selector, FIBUA town re-skinned. Range danger area kept clear of buildings. Other environments (Kigali-style urban, Musanze-style highland, lakeside, savanna) not started |
-| 4 Characters | Next | Rigged people with animation |
+| 4 Characters | First part done | CC0 base bodies and animation library (Quaternius) on one 65-bone skeleton; clothing, skin tone and hair painted in a shader from bone-weight zones; upper/lower-body animation layering; inert rifle held between the hands. FIBUA: animated opposing force, civilians and teammates over the unchanged hit volumes (hit flinch, fall, removal). Village life: walkers, chatting pairs, garden workers (count per tier). Performance: one skeleton per person, distance-based animation rate, face meshes only within 12 m, culling. Not done yet: navmesh walking, look-at, identification key, instructor character, more clothing shapes (skirts, headwear) |
+| 5 Equipment | Next | Detailed, inert educational equipment models |
 
 
 ---
@@ -159,6 +160,7 @@ You asked for operations to look familiar, like real places in Rwanda or eastern
 
 ## 7. Characters
 
+- **As built (Phase 4, first part):** Quaternius CC0 base bodies and animation library instead of MakeHuman and Mixamo (no account needed); clothing is painted in a shader for now. The plan below remains the direction for later work.
 - **Base meshes:** MakeHuman (CC0), with East African body proportions and skin tones, several faces, cleaned in Blender. Target 8k–15k triangles, plus an LOD at 2k.
 - **Clothing kits:** trainee (generic training uniform, no real unit insignia), instructor (distinct uniform colour or vest), civilians (kitenge and imishanana-inspired fabrics, shirts and trousers, school uniforms, market vendors, moto drivers), demonstrator.
 - **Animation:** Mixamo clips retargeted to one shared skeleton: idle variants, walk, run, crouch walk, turn in place, look around, sit down, sit idle, stand up, point and gesture. `AnimationMixer` with crossfades, speed-matched locomotion (no foot sliding) and a head look-at.
