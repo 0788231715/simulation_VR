@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { renderer, scene, rig, groups } from "./scene.js";
-import { quality } from "./quality.js";
+import { quality, dynRes } from "./quality.js";
+import { updateRain } from "./rain.js";
 
 const LATITUDE = -1.95 * Math.PI / 180;
 const D2R = Math.PI / 180;
@@ -23,6 +24,13 @@ su.mieCoefficient.value = .006;
 su.mieDirectionalG.value = .8;
 su.cloudCoverage.value = .35;
 su.cloudDensity.value = .45;
+// Blend the lower sky into the haze colour so distant hills melt into the horizon (atmospheric depth).
+const skyFog = { color: { value: new THREE.Color() }, amount: { value: .15 }, height: { value: .45 } };
+sky.material.onBeforeCompile = sh => {
+  sh.uniforms.skyFogColor = skyFog.color; sh.uniforms.skyFogAmount = skyFog.amount; sh.uniforms.skyFogHeight = skyFog.height;
+  sh.fragmentShader = sh.fragmentShader.replace("void main() {", "uniform vec3 skyFogColor; uniform float skyFogAmount, skyFogHeight;\nvoid main() {")
+    .replace("#include <tonemapping_fragment>", "#include <tonemapping_fragment>\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, skyFogColor, skyFogAmount * (1.0 - smoothstep(-0.02, skyFogHeight, direction.y)));");
+};
 scene.add(sky);
 scene.background = null;
 
@@ -52,7 +60,22 @@ scene.add(moon, moon.target);
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5a4a35, 1.2);
 scene.add(hemi);
 
-scene.fog = new THREE.Fog(0xb8c8d8, 80, 280);
+scene.fog = new THREE.Fog(0xb8c8d8, 120, 900);
+
+// ----- Weather presets. sun = direct sunlight factor, fog = [near, far] metres, grey = how much the haze turns grey.
+export const WEATHER = {
+  clear: { label: "Clear", cloud: .3, density: .45, sun: 1, fog: [120, 900], grey: 0, rain: 0, wind: .6, haze: .25 },
+  overcast: { label: "Overcast", cloud: .9, density: .8, sun: .3, fog: [90, 650], grey: .6, rain: 0, wind: 1, haze: .6 },
+  mist: { label: "Morning mist", cloud: .55, density: .5, sun: .6, fog: [4, 170], grey: .8, rain: 0, wind: .3, haze: .97 },
+  rain: { label: "Rain", cloud: 1, density: 1, sun: .12, fog: [25, 380], grey: .85, rain: 1, wind: 1.8, haze: .85 },
+};
+export const weather = { id: "clear", ...WEATHER.clear };
+export function setWeather(id) {
+  Object.assign(weather, WEATHER[id] || WEATHER.clear, { id: WEATHER[id] ? id : "clear" });
+  su.cloudCoverage.value = weather.cloud; su.cloudDensity.value = weather.density;
+  lastEnvElev = 99;   // force the sky lighting to be re-baked
+  setTimeOfDay(clockState.hours);
+}
 
 // ----- Ground: procedural texture (grass with patches of Rwandan red laterite soil).
 // Phase 3 replaces this with terrain and photographic CC0 textures.
@@ -116,7 +139,7 @@ export function setTimeOfDay(hours) {
 
   const day = THREE.MathUtils.smoothstep(e, -8, 10);     // 0 at night, 1 in full day
   const low = 1 - THREE.MathUtils.smoothstep(e, 4, 30);  // warm light when the sun is low
-  sun.intensity = 2.4 * THREE.MathUtils.smoothstep(e, -2, 12);
+  sun.intensity = 2.4 * THREE.MathUtils.smoothstep(e, -2, 12) * weather.sun;
   sun.color.copy(C(0xfff4e6, 0xffc48a, low));
   sun.visible = e > -2;
   moonDir.set(-sunDir.x, Math.max(.35, -sunDir.y), -sunDir.z).normalize();
@@ -125,7 +148,10 @@ export function setTimeOfDay(hours) {
   hemi.color.copy(C(0x2c3d66, 0xdde6ee, day));
   hemi.groundColor.copy(C(0x101620, 0x5a4a35, day));
   renderer.toneMappingExposure = .75 - .3 * day;
-  scene.fog.color.copy(C(0x101a2c, C(0xbfcddb, 0xc9a98c, low).getHex(), day));
+  scene.fog.color.copy(C(0x101a2c, C(C(0xbfcddb, 0xc9a98c, low).getHex(), 0xaeb3b6, weather.grey).getHex(), day));
+  scene.fog.color.multiplyScalar(.45 + .55 * day * day);   // haze is darker in twilight
+  scene.fog.near = weather.fog[0]; scene.fog.far = weather.fog[1];
+  skyFog.color.value.copy(scene.fog.color); skyFog.amount.value = weather.haze; skyFog.height.value = .3 + weather.haze * weather.haze * 1.2;
   if (stars) stars.material.opacity = 1 - THREE.MathUtils.smoothstep(e, -10, 0);
 
   // Re-bake the image-based lighting only when the sun has moved noticeably.
@@ -138,10 +164,12 @@ export function setTimeOfDay(hours) {
 }
 
 export const sunElevation = () => Math.asin(sunDir.y) / D2R;
+export const daylight = () => THREE.MathUtils.smoothstep(sunElevation(), -8, 10);
 
 // Called every frame: animate clouds, advance the live clock, keep the shadow box around the player.
 export function updateEnvironment(dt, t) {
   su.time.value = t;
+  updateRain(dt, weather.rain);
   if (clockState.live) setTimeOfDay(clockState.hours + dt * clockState.speed);
   const r = quality.settings.shadowRange, d = sun.visible ? sunDir : moonDir;
   sun.target.position.set(rig.position.x, 0, rig.position.z - r * .4);
@@ -153,6 +181,7 @@ export function updateEnvironment(dt, t) {
 // Apply the quality tier: resolution, shadow detail and star count.
 export function applyQuality() {
   const q = quality.settings;
+  dynRes.scale = 1;
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   if (renderer.shadowMap.type !== q.shadowType) {

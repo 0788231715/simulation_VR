@@ -9,7 +9,8 @@ Date: 2026-12-13
 |---|---|---|
 | 2a Foundation | Done | ES modules + Vite + three.js r187, all modes ported (smoke test identical), mouse-look with pointer lock |
 | 2b Visual foundation | Done | Neutral tone mapping, sky with clouds, equatorial sun path and time of day, moon and stars, sun shadows, PBR materials with sky image lighting, quality tiers, glTF/Draco/KTX2/meshopt asset manager with loading screen, performance meter. Post-processing (SMAA, ambient occlusion) is not added yet |
-| 3 Environments | Next | First kit: rural hillside village |
+| 3 Environments | First environment done | Rural hillside village: graded terrain with hills and terraces, splat shader (grass, laterite, fields), murram roads, ~30 procedural houses and shops, banana groves, eucalyptus woodlots, grass, wind sway, weather (clear/overcast/mist/rain), synthesised ambient sound, environment selector, FIBUA town re-skinned. Range danger area kept clear of buildings. Other environments (Kigali-style urban, Musanze-style highland, lakeside, savanna) not started |
+| 4 Characters | Next | Rigged people with animation |
 
 
 ---

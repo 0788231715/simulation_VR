@@ -1,0 +1,85 @@
+[
+ {
+  "id": "leafy_grass",
+  "name": "Leafy Grass",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "url": "https://polyhaven.com/a/leafy_grass",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "red_laterite_soil_stones",
+  "name": "Red Laterite Soil Stones",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/red_laterite_soil_stones",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "farm_soil",
+  "name": "Farm Soil",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/farm_soil",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "rocky_terrain_02",
+  "name": "Rocky Terrain 02",
+  "authors": [
+   "Amal Kumar"
+  ],
+  "url": "https://polyhaven.com/a/rocky_terrain_02",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "red_brick_03",
+  "name": "Red Brick 03",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/red_brick_03",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "corrugated_iron",
+  "name": "Corrugated Iron",
+  "authors": [
+   "Jenelle van Heerden",
+   "Dimitrios Savva"
+  ],
+  "url": "https://polyhaven.com/a/corrugated_iron",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "rusty_corrugated_iron",
+  "name": "Rusty Corrugated Iron",
+  "authors": [
+   "Charlotte Baglioni"
+  ],
+  "url": "https://polyhaven.com/a/rusty_corrugated_iron",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "weathered_brown_planks",
+  "name": "Weathered Brown Planks",
+  "authors": [
+   "Dimitrios Savva",
+   "Rico Cilliers"
+  ],
+  "url": "https://polyhaven.com/a/weathered_brown_planks",
+  "license": "CC0 1.0"
+ },
+ {
+  "id": "white_rough_plaster",
+  "name": "White Rough Plaster",
+  "authors": [
+   "Rob Tuytel"
+  ],
+  "url": "https://polyhaven.com/a/white_rough_plaster",
+  "license": "CC0 1.0"
+ }
+]

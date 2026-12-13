@@ -11,7 +11,12 @@ import { setMode } from "./modes/router.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
 import { initQuality, quality, saveQualityChoice } from "./render/quality.js";
-import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups } from "./render/environment.js";
+import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups, setWeather, weather, daylight } from "./render/environment.js";
+import { setEnvironment, savedEnvironment, world } from "./world/environmentManager.js";
+import { wind } from "./world/vegetation.js";
+import { setTerrainQuality } from "./world/terrain.js";
+import { setAnisotropy } from "./world/materials.js";
+import { startAmbience, setAmbience, updateAmbience } from "./core/ambience.js";
 import { assets } from "./assets/assetManager.js";
 import { updateStats, showStats, perf } from "./ui/stats.js";
 import { setupControls, wireButtons, trigger, keyboardAim, keyboardMove, readGamepad, gamepadAim, deadzone, mouse } from "./input/controls.js";
@@ -26,14 +31,26 @@ initQuality(renderer);
 $("qual").value = quality.choice;
 $("qual").options[0].text = "Auto (" + quality.settings.label + ")";
 setTimeOfDay(TIMES.morning);
+const applyAllQuality = () => { applyQuality(); setTerrainQuality(quality.tier); setAnisotropy(quality.settings.anisotropy); };
 applyQuality();
-$("qual").onchange = e => { saveQualityChoice(e.target.value); applyQuality(); e.target.blur(); };
+$("qual").onchange = e => { saveQualityChoice(e.target.value); applyAllQuality(); e.target.blur(); };
 $("tod").onchange = e => {
   const v = e.target.value; clockState.live = v === "live";
   if (!clockState.live) setTimeOfDay(TIMES[v]);
   clockT = 0; e.target.blur();
 };
 $("perf").onchange = e => showStats(e.target.checked);
+$("wx").onchange = e => { setWeather(e.target.value); e.target.blur(); };
+$("amb").onchange = e => { setAmbience(e.target.checked); if (e.target.checked) startAmbience(); };
+$("env").value = savedEnvironment();
+setEnvironment($("env").value);
+applyAllQuality();
+$("env").onchange = e => {
+  setEnvironment(e.target.value); e.target.blur();
+  if (st.mode === "fibua") setMode("fibua");   // rebuild the town in the new style
+};
+// Ambient sound may only start after a click; the safety-rules button is the first one.
+$("ok").addEventListener("click", () => { if ($("amb").checked) startAmbience(); });
 const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor(h % 1 * 60)).padStart(2, "0");
 let clockT = 0;
 
@@ -67,13 +84,15 @@ renderer.setAnimationLoop(now => {
   if (st.mode === "move" || st.mode === "test") moveTargets(t);
   updateBench(dt, t, $("hint").checked);
   updateEnvironment(dt, t);
+  wind.value = t; wind.strength.value = weather.wind;
+  updateAmbience(t, daylight(), weather.wind, weather.rain);
   clockT -= dt; if (clockT <= 0) { clockT = .5; $("clock").textContent = "Simulated time " + hhmm(clockState.hours) + " (sun " + Math.round(sunElevation()) + "°)"; }
   renderer.render(scene, cam);
   updateStats(raw);
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups };
+window.TacSim = { st, rig, cam, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
 
 connectSharedBoard();
 refreshServerBoard();

@@ -9,7 +9,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { renderer } from "../render/scene.js";
 import { $ } from "../core/state.js";
 
-const manager = new THREE.LoadingManager();
+export const manager = new THREE.LoadingManager();
 const overlay = () => $("loading");
 manager.onStart = () => { overlay().style.display = "flex"; };
 manager.onProgress = (url, done, total) => { $("loadtxt").textContent = "Loading assets " + done + " / " + total; $("loadbar").style.width = Math.round(done / total * 100) + "%"; };

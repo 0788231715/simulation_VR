@@ -1,6 +1,12 @@
 // Synthesised beeps and the range officer's voice (browser speech synthesis).
 let ctx;
 
+// The shared Web Audio context (created on first use).
+export function audioCtx() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); return ctx; }
+  catch (e) { return null; }
+}
+
 export function snd(freq, dur, kind, vol) {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();

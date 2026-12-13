@@ -3,9 +3,9 @@
 import * as THREE from "three";
 
 export const TIERS = {
-  low: { label: "Low", pixelRatio: 1, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowRange: 30, clouds: true, stars: 600 },
-  medium: { label: "Medium", pixelRatio: 1.5, shadowSize: 2048, shadowType: THREE.PCFSoftShadowMap, shadowRange: 40, clouds: true, stars: 1500 },
-  high: { label: "High", pixelRatio: 2, shadowSize: 4096, shadowType: THREE.PCFSoftShadowMap, shadowRange: 50, clouds: true, stars: 2500 },
+  low: { label: "Low", anisotropy: 2, pixelRatio: 1, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowRange: 30, clouds: true, stars: 600 },
+  medium: { label: "Medium", anisotropy: 4, pixelRatio: 1.5, shadowSize: 2048, shadowType: THREE.PCFSoftShadowMap, shadowRange: 40, clouds: true, stars: 1500 },
+  high: { label: "High", anisotropy: 8, pixelRatio: 2, shadowSize: 4096, shadowType: THREE.PCFSoftShadowMap, shadowRange: 50, clouds: true, stars: 2500 },
 };
 const KEY = "tacsim_quality";
 
@@ -34,6 +34,19 @@ export const quality = {
 export function initQuality(renderer) {
   quality.auto = detectTier(renderer);
   try { const c = localStorage.getItem(KEY); if (c && (c === "auto" || TIERS[c])) quality.choice = c; } catch (e) { /* storage blocked */ }
+}
+
+// Dynamic resolution: keeps the frame rate at or above about 30 fps by rendering fewer pixels when needed.
+export const dynRes = { scale: 1, min: .65 };
+export function adaptResolution(renderer, fps) {
+  if (renderer.xr.isPresenting) return;
+  const old = dynRes.scale;
+  if (fps < 32) dynRes.scale = Math.max(dynRes.min, dynRes.scale * .9);
+  else if (fps > 52) dynRes.scale = Math.min(1, dynRes.scale * 1.05);
+  if (Math.abs(old - dynRes.scale) > .001) {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, quality.settings.pixelRatio) * dynRes.scale);
+    renderer.setSize(innerWidth, innerHeight);
+  }
 }
 
 export function saveQualityChoice(c) {

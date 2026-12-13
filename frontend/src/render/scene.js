@@ -14,7 +14,7 @@ scene.background = new THREE.Color(0xa9c8e0);
 // The rig moves the player; the camera sits inside it at eye height.
 export const rig = new THREE.Group();
 scene.add(rig);
-export const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 1000);
+export const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 2600);
 cam.position.y = 1.6;
 rig.add(cam);
 

@@ -159,6 +159,23 @@ try {
     check("loading screen hidden after load", !(await page.locator("#loading").isVisible()));
   }
 
+  // Environments and weather (Phase 3)
+  if (await page.locator("#env").count()) {
+    const sel = async (id, v) => { await page.selectOption(id, v); await page.evaluate(() => document.activeElement.blur()); await wait(500); };
+    const ws = await page.evaluate(() => ({ id: TacSim.world.id, ...TacSim.world.group.userData.stats }));
+    check("village environment built", ws.id === "village" && ws.buildings >= 20 && ws.eucalyptus >= 100 && ws.banana >= 100,
+      `${ws.buildings} buildings, ${ws.banana} banana, ${ws.eucalyptus} eucalyptus, built in ${ws.buildMs} ms`);
+    check("simulated-environment label shown", /fictional location, not a real site/.test(await text("#envnote")));
+    await sel("#wx", "rain");
+    check("rain weather", await page.evaluate(() => TacSim.weather.rain === 1 && TacSim.scene.fog.far < 500));
+    await shot("09-rain");
+    await sel("#wx", "clear");
+    await sel("#env", "plain");
+    check("switch to plain ground", await page.evaluate(() => TacSim.world.id === "plain" && !TacSim.scene.getObjectByName("env-village").visible));
+    await sel("#env", "village");
+    check("switch back to village", await page.evaluate(() => TacSim.world.id === "village" && TacSim.scene.getObjectByName("env-village").visible));
+  }
+
   // Rough frame rate (software WebGL in headless Chrome, so for comparison only)
   await btn("stand"); // not allowed with... still holding 81 mm: range works
   const fps = await page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now();

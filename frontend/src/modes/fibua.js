@@ -8,6 +8,8 @@ import { TacAPI } from "../net/api.js";
 import { cam, rig, groups, raycaster, v1, v2 } from "../render/scene.js";
 import { hud, task } from "../ui/panel.js";
 import { applyShadows } from "../render/environment.js";
+import { world } from "../world/environmentManager.js";
+import { materials, boxGeo, paint } from "../world/materials.js";
 
 const town = groups.town;
 const P = new THREE.Vector3();          // player head position, updated every frame
@@ -56,8 +58,20 @@ function mkActor(x, z, y, civ, alt) {
 
 function buildTown() {
   town.clear(); boxes = []; walls = [];
-  OBSTACLES.forEach(([x, z, bw, d, h, c]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: .9 }));
+  const village = world.id === "village", mats = village ? materials() : null;
+  OBSTACLES.forEach(([x, z, bw, d, h, c], i) => {
+    // Same boxes as before (they are the collision and line-of-sight shapes); only the look changes per environment.
+    let m;
+    if (village) {
+      const key = h > 3.5 ? (i % 2 ? "brick" : "plaster") : h > 2 ? "plaster" : "brick";
+      const g = boxGeo(bw, h, d);
+      if (key === "plaster") paint(g, [0xe9dfc8, 0xd9c7a3, 0xcfd7c4][i % 3]);
+      m = new THREE.Mesh(g, mats[key]);
+      if (h > 3.5) {   // corrugated iron roof with a small overhang on the multi-storey buildings
+        const roof = new THREE.Mesh(boxGeo(bw + .8, .05, d + .8), mats[i % 3 ? "ironRust" : "ironGalv"]);
+        roof.position.set(x, h + .1, z); roof.rotation.x = .06; town.add(roof);
+      }
+    } else m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: .9 }));
     m.position.set(x, h / 2, z); town.add(m); walls.push(m); boxes.push([x - bw / 2, x + bw / 2, z - d / 2, z + d / 2]);
   });
   actors = ENEMY_POINTS.map(([x, z, y, ax, az]) => mkActor(x, z, y, 0, [ax, az])).concat(CIVILIAN_POINTS.map(([x, z, y]) => mkActor(x, z, y, 1)));

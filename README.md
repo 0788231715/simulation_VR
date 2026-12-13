@@ -60,13 +60,21 @@ Optional demo data (server must be running): `backend\.venv\Scripts\python senso
 
 The second toolbar row controls the simulation view:
 
+- **Environment**: *Rural hillside village* (default) or *Plain training ground* (the original flat field).
+  Every environment is fictional and labelled on screen as a simulated environment, not a real site.
+- **Weather**: clear, overcast, morning mist or rain.
+- **Ambient sound**: wind, birds by day, crickets at night, rain (synthesised in the browser).
+
 - **Time**: dawn, morning, midday, afternoon, dusk, night, or a live cycle (1 real second = 1 simulated minute).
   The sun follows the equatorial path for central Rwanda (about 1.95° S) for today's date.
 - **Quality**: Auto picks a tier from the graphics chip (integrated GPUs such as Intel HD/UHD get Low).
-  Low, Medium and High change resolution, shadow detail and star count. The choice is saved on this device.
+  Low, Medium and High change resolution, shadow detail, texture filtering, terrain shading and star count.
+  The choice is saved on this device. Resolution also drops automatically (down to 65%) when the frame rate falls below about 30 fps.
 - **Performance**: shows frames per second, frame time, draw calls and triangles.
 
-Measured on the development laptop (Intel HD Graphics 620, 1920×1080): 48–60 fps on Low, 41–46 fps on High.
+Measured on the development laptop (Intel HD Graphics 620): village environment, Low tier, 38–58 fps at 1280×720 and about 42 fps at 1920×1080 in the heaviest view (at 73% resolution).
+
+Opened from disk (file://), browsers block photo textures in WebGL, so the village uses plain colours. Run through the server for the full look.
 
 Mouse aiming: on a range or in FIBUA, click the view to capture the mouse (Esc releases it).
 The left button fires like Space. Arrow keys, gamepad and VR controls are unchanged.
@@ -123,4 +131,4 @@ There is no authentication yet and CORS is open. Run on a local machine only.
 | `frontend/legacy/assets/three.min.js` (three.js r128) | MIT |
 | Vite (build tool, not shipped) | MIT |
 | Sky shader (`three/examples/jsm/objects/Sky.js`), Draco and Basis decoders (from three.js examples) | MIT / Apache-2.0 |
-| Ground texture | Generated in code at start-up (project-owned) |
+| Textures (Poly Haven, CC0) and code-generated assets | See [docs/ASSETS.md](docs/ASSETS.md) |
