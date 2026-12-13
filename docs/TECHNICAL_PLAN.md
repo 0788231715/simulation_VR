@@ -11,7 +11,8 @@ Date: 2026-12-13
 | 2b Visual foundation | Done | Neutral tone mapping, sky with clouds, equatorial sun path and time of day, moon and stars, sun shadows, PBR materials with sky image lighting, quality tiers, glTF/Draco/KTX2/meshopt asset manager with loading screen, performance meter. Post-processing (SMAA, ambient occlusion) is not added yet |
 | 3 Environments | First environment done | Rural hillside village: graded terrain with hills and terraces, splat shader (grass, laterite, fields), murram roads, ~30 procedural houses and shops, banana groves, eucalyptus woodlots, grass, wind sway, weather (clear/overcast/mist/rain), synthesised ambient sound, environment selector, FIBUA town re-skinned. Range danger area kept clear of buildings. Other environments (Kigali-style urban, Musanze-style highland, lakeside, savanna) not started |
 | 4 Characters | First part done | CC0 base bodies and animation library (Quaternius) on one 65-bone skeleton; clothing, skin tone and hair painted in a shader from bone-weight zones; upper/lower-body animation layering; inert rifle held between the hands. FIBUA: animated opposing force, civilians and teammates over the unchanged hit volumes (hit flinch, fall, removal). Village life: walkers, chatting pairs, garden workers (count per tier). Performance: one skeleton per person, distance-based animation rate, face meshes only within 12 m, culling. Not done yet: navmesh walking, look-at, identification key, instructor character, more clothing shapes (skirts, headwear) |
-| 5 Equipment | Next | Detailed, inert educational equipment models |
+| 5 Equipment | First part done | Inert training models built in code from named part groups (outside shape and field-strip groups only, no internal mechanisms, no bore), orange muzzle band and INERT TRAINING MODEL plate on every model; generic models for the placeholder weapons. Bench drills use the real part groups (model on a stand, parts move to the mat; same sequence logic). Equipment viewer: orbit, zoom, exploded view, part list, drill text from the procedure data, placeholder notice, safety rules; trainer paused while open. Not done: Blender-made higher-detail glTF models, inventory and inspection records (need Phase 6 roles) |
+| 6 Instructor platform | Next | Accounts, roles, Alembic migrations, instructor dashboard |
 
 
 ---
@@ -170,6 +171,7 @@ You asked for operations to look familiar, like real places in Rwanda or eastern
 
 ## 8. Educational equipment
 
+- **As built (Phase 5, first part):** models are generated in code (`frontend/src/equipment/models.js`) rather than in Blender, so the repository stays free of large binaries; the named-group structure is the same, so glTF models can replace them later.
 - Separate **Equipment viewer** mode: orbit, zoom, exploded view, clickable parts with labels and descriptions, a safety panel and an **INERT TRAINING MODEL** marker on every model.
 - Models built in Blender as inert training replicas, about 20k–40k triangles, PBR (parkerised metal, wood, polymer), with named nodes per part. Part names in the glTF drive the existing disassembly sequence, so the drill data stays the source of truth.
 - Inventory, inspection checklists and maintenance records stored in the backend, editable by instructors.

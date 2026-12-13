@@ -65,6 +65,12 @@ The second toolbar row controls the simulation view:
 - **Weather**: clear, overcast, morning mist or rain.
 - **Ambient sound**: wind, birds by day, crickets at night, rain (synthesised in the browser).
 
+Equipment: every weapon is an inert training model (orange muzzle band and INERT TRAINING MODEL plate; outside shape
+and field-strip groups only). **Equipment viewer** (toolbar) shows a model up close: drag to turn, wheel to zoom,
+click a part for its name and drill-step text, slider for an exploded view; Esc closes it and the trainer is paused meanwhile.
+Weapons other than the AK-47 show "placeholder procedure" until an approved manual is supplied.
+In Disassemble/Assemble the model stands on the bench and you click its real parts in the drill order.
+
 People: the village has villagers walking the roads, chatting at the shops and working in their gardens
 (10 on Low, 16 on Medium, 24 on High), always outside the training areas and the range danger area.
 In FIBUA the opposing force (armed, red tops), civilians (unarmed, everyday clothes) and the two teammates

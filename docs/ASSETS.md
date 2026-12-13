@@ -42,7 +42,8 @@ no clothing models are used. The rifle carried by characters is the project's ow
 | Banana, eucalyptus, broadleaf and grass leaf textures and plants | `frontend/src/world/vegetation.js` |
 | Ground texture of the plain training ground | `frontend/src/render/environment.js` |
 | Ambient sound (wind, birds, crickets, rain) | `frontend/src/core/ambience.js` |
-| Weapon models (simple procedural shapes, inert) | `frontend/src/equipment/models.js` |
+| Inert training models of the equipment (named part groups, INERT TRAINING MODEL plate) | `frontend/src/equipment/models.js` |
+| Equipment viewer studio lighting (three.js RoomEnvironment, MIT) | `frontend/src/equipment/viewer.js` |
 
 ## Libraries
 

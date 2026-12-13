@@ -30,6 +30,16 @@ table{border-collapse:collapse;margin-top:6px} td,th{padding:2px 10px 2px 0;text
 .card{padding:20px;max-width:480px;max-height:90%;overflow:auto}
 .card h2{margin:0 0 8px}
 .card button{background:var(--acc);color:#fff;border-color:var(--acc)}
+#eqv{position:fixed;z-index:6;inset:0;display:none;pointer-events:none}
+body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.viewing #cross,body.viewing #fl{display:none!important}
+#eqvStage{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:none}
+#eqvPanel{position:absolute;left:12px;top:12px;bottom:12px;width:min(340px,calc(100vw - 24px));overflow:auto;pointer-events:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+#eqvPanel h2{margin:0;font-size:17px}
+#eqvPanel .inert{background:#ff7a00;color:#111;font-weight:bold;text-align:center;border-radius:6px;padding:6px;letter-spacing:.04em}
+#eqvParts{display:flex;flex-wrap:wrap;gap:4px} #eqvParts button{font-size:12px;padding:4px 7px}
+#eqvInfo{min-height:3.5em;border-left:3px solid var(--acc);padding-left:8px}
+#eqvRules{margin:0;padding-left:18px;font-size:12px}
+#eqvHelp{position:absolute;right:12px;bottom:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;pointer-events:none}
 #view{margin-top:6px;font-size:13px}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#clock{opacity:.8}
 #fps{position:fixed;z-index:2;right:10px;top:10px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:12px ui-monospace,Consolas,monospace}
 #loading{position:fixed;z-index:4;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}#loadtrack{margin-top:8px;width:260px;height:6px;background:var(--line);border-radius:3px}#loadbar{height:100%;width:0;background:var(--acc);border-radius:3px}
@@ -45,7 +55,7 @@ table{border-collapse:collapse;margin-top:6px} td,th{padding:2px 10px 2px 0;text
     <select id="pos" aria-label="Firing position"><option value="standing">Standing</option><option value="kneeling">Kneeling</option><option value="sitting">Sitting</option><option value="prone">Prone</option></select>
     <input type="text" id="sn" placeholder="Soldier name" maxlength="20" aria-label="Soldier name">
     <label><input type="checkbox" id="hint" checked> Hint</label>
-    <button id="saf">Safety rules</button><button id="vr">Enter VR</button>
+    <button id="saf">Safety rules</button><button id="eqvBtn">Equipment viewer</button><button id="vr">Enter VR</button>
   </div>
   <div class="row" id="view">
     <label>Environment <select id="env" aria-label="Simulated environment"><option value="village">Rural hillside village</option><option value="plain">Plain training ground</option></select></label>
@@ -60,6 +70,20 @@ table{border-collapse:collapse;margin-top:6px} td,th{padding:2px 10px 2px 0;text
 </div>
 <div id="hud"></div><div id="fps"></div><div id="envnote"></div>
 <div id="loading"><div class="card"><b id="loadtxt">Loading assets</b><div id="loadtrack"><div id="loadbar"></div></div></div></div><div id="cross"></div><div id="fl"></div><canvas id="mm" width="150" height="150"></canvas>
+<div id="eqv"><div id="eqvStage"></div>
+  <div id="eqvPanel">
+    <h2>Equipment viewer</h2>
+    <div class="inert">INERT TRAINING MODEL: CANNOT FIRE</div>
+    <label>Model <select id="eqvW"></select></label>
+    <label>Exploded view <input id="eqvX" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <div id="eqvParts"></div>
+    <div id="eqvInfo"></div>
+    <div id="eqvNote" style="font-size:12px"></div>
+    <div><b>Safety rules</b><ol id="eqvRules"></ol></div>
+    <button id="eqvClose">Close viewer (Esc)</button>
+  </div>
+  <div id="eqvHelp">Drag to turn, wheel to zoom, click a part. Orange band and plate mark an inert training model.</div>
+</div>
 <div id="gate"><div class="card"><h2>Safety rules</h2><ol id="rules"></ol><p>Follow the official safety orders for every weapon.</p><button id="ok">I understand</button></div></div>
 
 <script type="module" src="./src/main.js"></script>

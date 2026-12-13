@@ -6,7 +6,8 @@ import { renderer, scene, cam, rig, groups, timer, v1, v2 } from "./render/scene
 import { attach } from "./modes/armoury.js";
 import { fire, moveTargets } from "./modes/range.js";
 import { updateTest, refreshServerBoard, connectSharedBoard } from "./modes/test.js";
-import { updateBench } from "./modes/drills.js";
+import { updateBench, partUnder, neededPart } from "./modes/drills.js";
+import { viewer } from "./equipment/viewer.js";
 import { fibua } from "./modes/fibua.js";
 import { setMode } from "./modes/router.js";
 import { hud } from "./ui/panel.js";
@@ -57,6 +58,7 @@ $("env").onchange = e => {
   if (st.mode === "fibua") setMode("fibua");   // rebuild the town in the new style
 };
 // Ambient sound may only start after a click; the safety-rules button is the first one.
+$("eqvBtn").onclick = e => { e.target.blur(); viewer.show(st.held); };
 $("ok").addEventListener("click", () => { if ($("amb").checked) startAmbience(); });
 const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor(h % 1 * 60)).padStart(2, "0");
 let clockT = 0;
@@ -65,6 +67,7 @@ renderer.setAnimationLoop(now => {
   timer.update(now);
   const raw = timer.getDelta(), dt = Math.min(raw, .1), t = timer.getElapsed(), vp = renderer.xr.isPresenting;
   if (vp !== st.wasVR) { st.wasVR = vp; attach(); menu.visible = vp; }
+  if (viewer.open && !vp) { viewer.render(dt); return; }   // the trainer is paused while the equipment viewer is open
 
   const gp = readGamepad();
   if (!vp) {
@@ -100,7 +103,7 @@ renderer.setAnimationLoop(now => {
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, fibua, villagers, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
+window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
 
 connectSharedBoard();
 refreshServerBoard();

@@ -84,6 +84,47 @@ try {
   t = await text("#task");
   check("assembly step 1", /Assemble AK-47: step 1 of 5/.test(t) && /Gas tube & handguard/.test(t));
 
+  // Equipment (Phase 5): the drill done with real clicks on the inert model's parts, then the equipment viewer
+  if (await page.evaluate(() => !!(window.TacSim && TacSim.drills))) {
+    // screen point where the trainer's own pick logic selects part i (searched over the part's hit box)
+    const spot = i => page.evaluate(i => {
+      const T = TacSim, V = T.cam.position.constructor, bench = T.scene.children.find(g => g.children.some(c => c.userData && c.userData.i !== undefined));
+      const g = bench.children.find(c => c.userData.i === i), h = g.getObjectByName("hit"); h.geometry.computeBoundingBox();
+      const bb = h.geometry.boundingBox, pts = [];
+      for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) pts.push(h.localToWorld(new V(x, y, z)).project(T.cam));
+      const xs = pts.map(q => q.x), ys = pts.map(q => q.y), o = new V(), d = new V();
+      for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) {
+        const sx = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * ((a + 5) % 11) / 10, sy = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * ((b + 5) % 11) / 10;
+        o.setFromMatrixPosition(T.cam.matrixWorld); d.set(sx, sy, .5).unproject(T.cam).sub(o).normalize();
+        if (T.drills.partUnder(o, d) === g) return [(sx + 1) / 2 * innerWidth, (1 - sy) / 2 * innerHeight];
+      }
+      return null;
+    }, i);
+    const hide = v => page.evaluate(v => { for (const id of ["ui", "hud"]) document.getElementById(id).style.visibility = v; }, v);
+    const run = async order => { await hide("hidden"); let miss = 0; for (const i of order) { const p = await spot(i); if (!p) { miss++; continue; } await page.mouse.click(p[0], p[1]); await wait(450); } await hide("visible"); return miss; };
+    await btn("dis");
+    const m1 = await run([0, 1, 2, 3, 4]);
+    let r = await page.evaluate(() => ({ step: TacSim.st.step, mist: TacSim.st.mist }));
+    check("disassembly by clicking the model's parts", !m1 && r.step === 5 && r.mist === 0, `step ${r.step}, mistakes ${r.mist}`);
+    await shot("05b-disassembled");
+    await btn("asm");
+    const m2 = await run([4, 3, 2, 1, 0]);
+    r = await page.evaluate(() => ({ step: TacSim.st.step, mist: TacSim.st.mist }));
+    check("assembly by clicking the model's parts", !m2 && r.step === 5 && r.mist === 0, `step ${r.step}, mistakes ${r.mist}`);
+
+    await page.click("#eqvBtn"); await wait(500);
+    const v = await page.evaluate(() => ({ open: TacSim.viewer.open, parts: [...document.querySelectorAll("#eqvParts button")].map(b => b.textContent), inert: document.querySelector("#eqv .inert").textContent }));
+    check("equipment viewer opens with the inert marker", v.open && /INERT TRAINING MODEL/.test(v.inert) && v.parts.filter(x => /step/.test(x)).length === 5, v.parts.length + " parts");
+    await page.click('#eqvParts button[data-key="mag"]'); await wait(200);
+    check("viewer shows the drill text for a part", /Magazine.*drill step 1 of 5/.test(await text("#eqvInfo")));
+    await page.evaluate(() => { const x = document.getElementById("eqvX"); x.value = 1; x.dispatchEvent(new Event("input")); });
+    await page.selectOption("#eqvW", "smg"); await wait(300);
+    check("viewer marks placeholder procedures", /Placeholder procedure/.test(await text("#eqvNote")));
+    await shot("05c-viewer");
+    await page.keyboard.press("Escape"); await wait(300);
+    check("viewer closes with Esc", await page.evaluate(() => !TacSim.viewer.open && !document.body.classList.contains("viewing")));
+  }
+
   // FIBUA
   await btn("fibua"); await wait(800);
   hud = await text("#hud");

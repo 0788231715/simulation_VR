@@ -16,7 +16,7 @@ export function buildRack() {
   wall.position.set(0, 1.3, -2.3); rack.add(wall);
   Object.keys(WEAPONS).forEach((id, i) => {
     if (st.held === id) return;
-    const g = gun(id); g.userData.id = id; g.scale.setScalar(.8); g.rotation.y = Math.PI / 2;
+    const g = gun(id); g.userData.id = id; g.scale.setScalar(id === "mortar" ? .5 : .8); g.rotation.y = Math.PI / 2;
     g.position.set(-1.25 + (i % 3) * 1.25, 1.55 - Math.floor(i / 3) * .7, -2.2); rack.add(g);
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(.45, .45, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
     g.add(hitBox);
