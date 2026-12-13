@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weapon Handling Trainer</title>
+<style>
+:root{--bg:#dfe5d6;--panel:rgba(248,250,244,.95);--ink:#1d2618;--line:#b9c4ab;--acc:#3f6b2a;--warn:#8a5a00;--bad:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10150d;--panel:rgba(24,31,20,.95);--ink:#e8eedf;--line:#3a4533;--acc:#8fc46a;--warn:#f0b84a;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#10150d;--panel:rgba(24,31,20,.95);--ink:#e8eedf;--line:#3a4533;--acc:#8fc46a;--warn:#f0b84a;--bad:#ff8a80}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif;overflow:hidden}
+#ui{position:fixed;z-index:2;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px;max-width:880px}
+.row,#task,#hud,.card{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px}
+button,select,input[type=text]{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+button{cursor:pointer} button:hover{border-color:var(--acc)} button.on{background:var(--acc);color:#fff;border-color:var(--acc)} button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text]{width:120px}
+#task{display:none;margin-top:8px;padding:10px}
+.warn{color:var(--warn);margin-bottom:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px}
+table{border-collapse:collapse;margin-top:6px} td,th{padding:2px 10px 2px 0;text-align:left;font-weight:normal}
+#hud{position:fixed;z-index:2;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:8px 10px}
+#hud:empty{display:none}
+#cross{position:fixed;z-index:1;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;border:2px solid #d32f2f;border-radius:50%}
+#gate{position:fixed;z-index:5;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.card{padding:20px;max-width:480px;max-height:90%;overflow:auto}
+.card h2{margin:0 0 8px}
+.card button{background:var(--acc);color:#fff;border-color:var(--acc)}
+#fl{position:fixed;inset:0;z-index:1;pointer-events:none;background:#c00;opacity:0}#mm{position:fixed;z-index:2;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:none;border:1px solid var(--line);border-radius:6px}
+</style>
+</head>
+<body>
+<div id="ui">
+  <div class="row">
+    <button data-a="arm">Armoury</button><button data-a="stand">Standing targets</button><button data-a="move">Moving targets</button>
+    <button data-a="dis">Disassemble</button><button data-a="asm">Assemble</button><button data-a="test">Test</button><button data-a="fibua">FIBUA</button>
+    <button data-a="ret">Return weapon</button>
+    <select id="pos" aria-label="Firing position"><option value="standing">Standing</option><option value="kneeling">Kneeling</option><option value="sitting">Sitting</option><option value="prone">Prone</option></select>
+    <input type="text" id="sn" placeholder="Soldier name" maxlength="20" aria-label="Soldier name">
+    <label><input type="checkbox" id="hint" checked> Hint</label>
+    <button id="saf">Safety rules</button><button id="vr">Enter VR</button>
+  </div>
+  <div id="task"></div>
+</div>
+<div id="hud"></div><div id="cross"></div><div id="fl"></div><canvas id="mm" width="150" height="150"></canvas>
+<div id="gate"><div class="card"><h2>Safety rules</h2><ol id="rules"></ol><p>Follow the official safety orders for every weapon.</p><button id="ok">I understand</button></div></div>
+
+<script src="assets/three.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -11,7 +11,9 @@ training sessions, and an instructor dashboard.
 
 | Path | What it is |
 |---|---|
-| `frontend/` | 3D client (three.js r128, WebXR). Served at `/` |
+| `frontend/src/` | 3D client source: ES modules (three.js r187, WebXR), built with Vite into `frontend/dist/`, which is served at `/` |
+| `frontend/legacy/` | The original single-file client (three.js r128), kept unchanged for comparison |
+| `frontend/tests/smoke.mjs` | Browser smoke test that drives the UI like a user |
 | `dashboard/` | Instructor dashboard. Served at `/dashboard/` |
 | `backend/app/` | FastAPI app: `api/` endpoints, `models/` tables, `schemas/` validation, `assessment/` grading, `database/` engine |
 | `controllers/` | Input mapping notes (keyboard, gamepad, VR) |
@@ -27,6 +29,16 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt   # + test tools
 ```
 
+Build the 3D client once (Node.js 20 or newer), and again after any change in `frontend/src/`:
+
+```powershell
+cd frontend
+npm install
+npm run build        # writes frontend/dist/
+```
+
+For development with instant reload, run `npm run dev` (http://localhost:5173, API calls are forwarded to port 8000).
+
 ## Run
 
 Start the server **from `backend/`**: the database path and `.env` are relative to the current directory.
@@ -40,7 +52,7 @@ cd backend
 - Dashboard: http://localhost:8000/dashboard/
 - API health: http://localhost:8000/api/health
 
-Opening `frontend/index.html` directly as a file also works; scores are then kept in the browser only.
+Opening `frontend/dist/index.html` directly as a file also works; scores are then kept in the browser only.
 
 Optional demo data (server must be running): `backend\.venv\Scripts\python sensors\simulator\simulate.py`
 
@@ -50,6 +62,14 @@ From the project root:
 
 ```powershell
 backend\.venv\Scripts\python -m pytest tests
+```
+
+Browser smoke test (needs Google Chrome; with the server running on port 8000):
+
+```powershell
+cd frontend
+$env:BASE="http://localhost:8000/"; npm run smoke     # full run, about 1 minute
+# or offline: $env:FILE="C:/path/to/TacSim/frontend/dist/index.html"; npm run smoke
 ```
 
 ## Configuration
@@ -82,4 +102,6 @@ There is no authentication yet and CORS is open. Run on a local machine only.
 
 | Asset | Licence |
 |---|---|
-| `frontend/assets/three.min.js` (three.js r128) | MIT |
+| three.js r187 (npm `three`, bundled into `frontend/dist`) | MIT |
+| `frontend/legacy/assets/three.min.js` (three.js r128) | MIT |
+| Vite (build tool, not shipped) | MIT |

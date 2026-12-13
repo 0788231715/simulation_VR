@@ -1,0 +1,138 @@
+// Browser smoke test for the TacSim trainer.
+// Drives the UI only through what a user sees (buttons, keys, panel/HUD text), so the same test
+// runs unchanged against the original and the refactored client.
+//
+//   BASE=http://localhost:8000/ node tests/smoke.mjs        full run (needs the API server)
+//   FILE=C:/path/to/index.html  node tests/smoke.mjs        file:// (offline) run, no server
+// Optional: OUT=<dir> saves screenshots, QUICK=1 skips the 40 s timed Test.
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const BASE = process.env.BASE, FILE = process.env.FILE, OUT = process.env.OUT, QUICK = !!process.env.QUICK;
+if (!BASE && !FILE) { console.error("Set BASE or FILE"); process.exit(2); }
+const url = FILE ? pathToFileURL(FILE).href : BASE;
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+
+const results = [], errors = [];
+const check = (name, ok, info = "") => { results.push({ name, ok: !!ok, info }); console.log((ok ? "PASS " : "FAIL ") + name + (info ? "  [" + info + "]" : "")); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const browser = await chromium.launch({ channel: "chrome", headless: true,
+  args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.on("pageerror", e => errors.push("pageerror: " + e.message));
+page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+
+const text = sel => page.locator(sel).innerText().catch(() => "");
+const shot = async name => { if (OUT) await page.screenshot({ path: path.join(OUT, name + ".png") }); };
+const btn = async a => { await page.click(`[data-a="${a}"]`); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await wait(400); };
+const hold = async (key, ms) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); };
+const num = (s, re) => { const m = s.match(re); return m ? +m[1] : NaN; };
+
+try {
+  await page.goto(url, { waitUntil: "load" });
+  await wait(1500);
+  check("WebGL canvas present", await page.locator("canvas").first().isVisible());
+  check("safety gate shown at start", await page.locator("#gate").isVisible());
+  check("safety rules listed", (await page.locator("#rules li").count()) === 6);
+  await shot("01-gate");
+  await page.click("#ok"); await wait(300);
+  check("gate closes", !(await page.locator("#gate").isVisible()));
+
+  // Armoury
+  check("armoury panel", /Armoury/.test(await text("#task")));
+  await btn("stand");
+  check("range blocked without weapon", /Take a weapon from the rack first/.test(await text("#task")));
+  await page.keyboard.press("Digit1"); await wait(300);
+  check("take weapon 1 (AK-47)", /Holding: AK-47/.test(await text("#task")));
+  await shot("02-armoury");
+
+  // Standing targets: fire, reload, position
+  await btn("stand");
+  let hud = await text("#hud");
+  check("range HUD", /AK-47/.test(hud) && /Ammo 30\/30/.test(hud), hud.split("\n")[0]);
+  await hold("Space", 700); await wait(200);
+  hud = await text("#hud");
+  const shots = num(hud, /Shots (\d+)/), ammo = num(hud, /Ammo (\d+)\//);
+  check("firing uses ammo", shots > 0 && ammo === 30 - shots, `shots ${shots}, ammo ${ammo}`);
+  await page.keyboard.press("KeyR"); await wait(100);
+  check("reload starts", /Reloading/.test(await text("#hud")));
+  await wait(2700);
+  check("reload completes", /Ammo 30\/30/.test(await text("#hud")));
+  await page.selectOption("#pos", "prone"); await page.evaluate(() => document.activeElement.blur()); await wait(600);
+  check("position change", /Prone/.test(await text("#hud")));
+  await page.keyboard.press("KeyZ"); await wait(200); await shot("03-stand-prone-zoom"); await page.keyboard.press("KeyZ");
+  await page.keyboard.press("Digit1"); await wait(600);
+  check("digit 1 = standing", /Standing/.test(await text("#hud")));
+
+  await btn("move"); await wait(500);
+  check("moving targets mode", /Shots 0/.test(await text("#hud")));
+  await shot("04-moving");
+
+  // Bench drills
+  await btn("dis");
+  let t = await text("#task");
+  check("disassembly step 1", /Disassemble AK-47: step 1 of 5/.test(t) && /Magazine/.test(t));
+  await shot("05-disassemble");
+  await btn("asm");
+  t = await text("#task");
+  check("assembly step 1", /Assemble AK-47: step 1 of 5/.test(t) && /Gas tube & handguard/.test(t));
+
+  // FIBUA
+  await btn("fibua"); await wait(800);
+  hud = await text("#hud");
+  check("FIBUA HUD", /HP 100/.test(hud) && /Enemies left 11/.test(hud) && /Team follow/.test(hud), hud.split("\n")[0]);
+  check("FIBUA minimap shown", await page.locator("#mm").isVisible());
+  await page.keyboard.press("KeyF"); await wait(300);
+  check("team hold toggle", /hold \(F\)/.test(await text("#hud")));
+  await page.keyboard.press("KeyF");
+  await hold("KeyW", 800);
+  await shot("06-fibua");
+
+  // Test with range commands
+  if (!QUICK) {
+    await page.fill("#sn", "SmokeTester"); await page.evaluate(() => document.activeElement.blur());
+    await btn("test");
+    check("test LOAD phase", /LOAD/.test(await text("#hud")));
+    await hold("Space", 300); await wait(200);
+    { const sc = num(await text("#hud"), /Score (-?\d+)/); check("early fire penalised", sc < 0 && sc % 5 === 0, "score " + sc); }  // a slow renderer can count 2-3 early shots in one hold
+    await wait(7000);
+    check("test FIRE phase", /FIRE \d+ s/.test(await text("#hud")));
+    await hold("Space", 1500);
+    await shot("07-test-fire");
+    await wait(31000);
+    t = await text("#task");
+    check("test result shown", /Result: -?\d+ points/.test(t), t.split("\n")[1] || "");
+    if (BASE) {
+      await wait(800);
+      const rows = await (await fetch(new URL("/api/sessions?soldier=SmokeTester&mode=test", BASE))).json();
+      check("test result saved to API", rows.length >= 1, `${rows.length} row(s)`);
+      check("leaderboard shown", /Unit scoreboard/.test(await text("#task")));
+    }
+  }
+
+  // Return and the mortar/FIBUA rule
+  await btn("ret");
+  check("weapon returned", /Weapon returned/.test(await text("#task")));
+  await page.keyboard.press("Digit5"); await wait(300);
+  check("take 81 mm", /Holding: 81 mm/.test(await text("#task")));
+  await btn("fibua");
+  check("81 mm refused for FIBUA", /FIBUA needs a small arm/.test(await text("#task")));
+
+  // Rough frame rate (software WebGL in headless Chrome, so for comparison only)
+  await btn("stand"); // not allowed with... still holding 81 mm: range works
+  const fps = await page.evaluate(() => new Promise(r => { let n = 0; const t0 = performance.now();
+    const f = () => { n++; performance.now() - t0 < 2000 ? requestAnimationFrame(f) : r(Math.round(n / 2)); }; requestAnimationFrame(f); }));
+  check("render loop running", fps > 0, fps + " fps (headless software renderer)");
+} catch (e) {
+  check("test script completed", false, e.message);
+}
+
+check("no page or console errors", errors.length === 0, errors.slice(0, 5).join(" | "));
+await browser.close();
+const failed = results.filter(r => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+if (OUT) fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify({ results, errors }, null, 2));
+process.exit(failed ? 1 : 0);
