@@ -160,7 +160,9 @@ More browser tests (same `BASE` / `FILE` choice as the smoke test):
 | `node tests/perf.mjs` | Needs `BASE`. Frame-time budget per scene (median 50 fps, 90th percentile 30 fps), start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low) |
 
 Run `perf.mjs` on the target laptop **plugged in** and with nothing else heavy running: on battery, Windows lowers
-the graphics clock and the numbers drop (FIBUA measured 60 fps plugged in, with occasional 30 fps frames on battery).
+the graphics clock and the numbers drop. On the development laptop one run gave 60 fps in every scene; a later run
+on battery, with other programs busy, gave 30 fps in FIBUA. The previous version measured the same way under the same
+conditions, so this was the machine's state, not the code.
 
 Dashboard browser test: it adds trainees, an exercise and equipment, so run the server on a throwaway
 database and make an instructor account there first:
