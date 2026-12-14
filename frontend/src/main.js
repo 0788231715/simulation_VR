@@ -14,7 +14,7 @@ import { setMode } from "./modes/router.js";
 import { TacAPI } from "./net/api.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
-import { initQuality, quality, saveQualityChoice } from "./render/quality.js";
+import { initQuality, quality, saveQualityChoice, dynRes } from "./render/quality.js";
 import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups, setWeather, weather, daylight } from "./render/environment.js";
 import { setEnvironment, savedEnvironment, world } from "./world/environmentManager.js";
 import { populate, updateVillagers, villagers } from "./world/villagers.js";
@@ -134,7 +134,7 @@ renderer.setAnimationLoop(now => {
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
+window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
 
 connectSharedBoard();
 refreshServerBoard();

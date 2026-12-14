@@ -12,6 +12,7 @@ venv/
 # Databases (created at runtime; may hold trainee records)
 *.db
 *.db-journal
+*.db.bak-*
 *.sqlite
 *.sqlite3
 

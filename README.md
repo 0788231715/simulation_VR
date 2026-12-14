@@ -157,12 +157,17 @@ More browser tests (same `BASE` / `FILE` choice as the smoke test):
 | `node tests/input.mjs` | Keyboard only and gamepad only (a fake gamepad, no controller needed): rack, full drills, wrong choice counted, equipment viewer, FIBUA end screen |
 | `node tests/persist.mjs` | Quality, environment and offline best scores survive a reload; damaged stored values fall back to defaults |
 | `node tests/mobile.mjs` | Phone size with touch: folding toolbar, viewer layout, tap to select, drag to turn, pinch to zoom |
-| `node tests/perf.mjs` | Needs `BASE`. Frame-time budget per scene (median 50 fps, 90th percentile 30 fps), start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low) |
+| `node tests/perf.mjs` | Needs `BASE`. Per scene: frame time (median 50 fps, 90th percentile 30 fps), draw calls (≤ 250) and triangles (≤ 500k); start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low). `BASELINE=1` for a baseline (see below) |
 
-Run `perf.mjs` on the target laptop **plugged in** and with nothing else heavy running: on battery, Windows lowers
-the graphics clock and the numbers drop. On the development laptop one run gave 60 fps in every scene; a later run
-on battery, with other programs busy, gave 30 fps in FIBUA. The previous version measured the same way under the same
-conditions, so this was the machine's state, not the code.
+Run `perf.mjs` on the target laptop **plugged in**, with other programs (including other browser windows) closed:
+on battery Windows lowers the graphics clock, and a busy machine makes runs disagree by 2× or more. The test prints
+and records the power source and power plan, and marks the result *not comparable* on battery or a power-saving plan.
+
+A baseline (`BASELINE=1`) measures 1280×720 and 1920×1080, three fresh page loads each, with the 60 fps vsync limit
+off (so the numbers show the real headroom) and the resolution held at 100% (the automatic drop to 65% would otherwise
+hide a slower scene). Weather, time of day and the page's random numbers are fixed, so every run sees the same scene.
+Results, with the machine state, go to `docs/perf/baseline-<date>-<tier>.json`. The single options
+(`SIZES`, `RUNS`, `UNCAPPED`, `PIN_RES`, `OUT`, `SEED`) are listed at the top of `frontend/tests/perf.mjs`.
 
 Dashboard browser test: it adds trainees, an exercise and equipment, so run the server on a throwaway
 database and make an instructor account there first:
