@@ -101,7 +101,7 @@ try {
   for (let i = 0; i < await boxes.count() - 1; i++) await boxes.nth(i).check();   // one item left unchecked: fail
   await page.fill("#iNotes", "Plate scratched"); await page.click("#iForm button[type=submit]"); await wait(600);
   check("inspection recorded (fail)", /FAIL/.test(await page.innerText("#iRes")) && (await rows("#htb")).some(r => r.includes("Plate scratched")));
-  await itemRow.locator("select").selectOption("in_repair"); await wait(400);
+  await itemRow.locator("select[aria-label=Status]").selectOption("in_repair"); await wait(400);
   await page.fill("#mAct", "Plate replaced"); await page.click("#mForm button"); await wait(600);
   check("maintenance recorded and status changed", (await rows("#htb")).some(r => r.includes("Plate replaced")) && /In repair/.test(await page.innerText("#qdTitle")));
 
@@ -110,7 +110,7 @@ try {
   check("logged out", await page.locator("#login").isVisible() && !(await page.locator("#tabs").isVisible()) && !(await page.locator("#results").isVisible()));
   await page.fill("#lu", traineeUser); await page.fill("#lp", traineePass); await page.click("#loginForm button"); await wait(800);
   const tabs = await page.locator("nav button:visible").allInnerTexts();
-  check("trainee sees only My results", tabs.join() === "My results", tabs.join());
+  check("trainee sees only My results and the catalogue", tabs.join() === "My results,Catalogue", tabs.join());
   const mine = await rows("#tb");
   check("trainee sees only their own results", mine.length === 1 && mine[0].includes(trainee), mine.length + " rows");
   const forbidden = await page.evaluate(() => fetch("/api/trainees").then(r => r.status));

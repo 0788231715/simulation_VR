@@ -21,7 +21,13 @@ table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #2c3626
 th{color:#8fc46a} tr.sel td{background:#22301a}
 .err{color:#ff8a7a} .muted{color:#97a38b;font-size:13px} .ok{color:#8fc46a} .bad{color:#ff8a7a}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px} @media(max-width:800px){.cols{grid-template-columns:1fr}}
-.inst-hidden .inst{display:none!important}
+/* controls the account's role does not allow (see data-perm in index.html) */
+.noperm{display:none!important}
+.st-available{color:#8fc46a;font-weight:600} .st-partial{color:#f3c46b} .st-not_built{color:#97a38b}
+.perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:6px 16px;margin:8px 0}
+.perms label{display:block;line-height:1.6}
+.perms label .muted{font-size:12px}
+.perms select{padding:1px 4px;font-size:12px;margin-left:4px}
 dialog{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:6px} dialog form{display:flex;flex-direction:column;gap:10px;min-width:300px}
 /* the hidden attribute must win over the display rules above (buttons, nav) */
 [hidden]{display:none!important}
@@ -32,3 +38,4 @@ nav{overflow-x:auto;scrollbar-width:thin}
   table{display:block;overflow-x:auto;white-space:nowrap}
   .narrow{margin:16px auto}
 }
+#ctb td:first-child{white-space:nowrap}

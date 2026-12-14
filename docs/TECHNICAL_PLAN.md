@@ -11,9 +11,11 @@ Date: 2026-12-13
 | 2b Visual foundation | Done | Neutral tone mapping, sky with clouds, equatorial sun path and time of day, moon and stars, sun shadows, PBR materials with sky image lighting, quality tiers, glTF/Draco/KTX2/meshopt asset manager with loading screen, performance meter. Post-processing (SMAA, ambient occlusion) is not added yet |
 | 3 Environments | First environment done | Rural hillside village: graded terrain with hills and terraces, splat shader (grass, laterite, fields), murram roads, ~30 procedural houses and shops, banana groves, eucalyptus woodlots, grass, wind sway, weather (clear/overcast/mist/rain), synthesised ambient sound, environment selector, FIBUA town re-skinned. Range danger area kept clear of buildings. Other environments (Kigali-style urban, Musanze-style highland, lakeside, savanna) not started |
 | 4 Characters | First part done | CC0 base bodies and animation library (Quaternius) on one 65-bone skeleton; clothing, skin tone and hair painted in a shader from bone-weight zones; upper/lower-body animation layering; inert rifle held between the hands. FIBUA: animated opposing force, civilians and teammates over the unchanged hit volumes (hit flinch, fall, removal). Village life: walkers, chatting pairs, garden workers (count per tier). Performance: one skeleton per person, distance-based animation rate, face meshes only within 12 m, culling. Not done yet: navmesh walking, look-at, identification key, instructor character, more clothing shapes (skirts, headwear) |
-| 5 Equipment | First part done | Inert training models built in code from named part groups (outside shape and field-strip groups only, no internal mechanisms, no bore), orange muzzle band and INERT TRAINING MODEL plate on every model; generic models for the placeholder weapons. Bench drills use the real part groups (model on a stand, parts move to the mat; same sequence logic). Equipment viewer: orbit, zoom, exploded view, part list, drill text from the procedure data, placeholder notice, safety rules; trainer paused while open. Not done: Blender-made higher-detail glTF models, inventory and inspection records (need Phase 6 roles) |
+| 5 Equipment | First part done | Inert training models built in code from named part groups (outside shape and field-strip groups only, no internal mechanisms, no bore), orange muzzle band and INERT TRAINING MODEL plate on every model; generic models for the placeholder weapons. Bench drills use the real part groups (model on a stand, parts move to the mat; same sequence logic). Equipment viewer: orbit, zoom, exploded view, part list, drill text from the procedure data, placeholder notice, safety rules; trainer paused while open. Not done: Blender-made higher-detail glTF models (inventory, inspection and maintenance records were added in Phase 6) |
 | 6 Instructor platform | First part done | Alembic migrations (existing database stamped and backed up, rows kept); accounts with instructor and trainee roles (scrypt passwords, hashed login tokens, HttpOnly cookie, login lockout), CLI for the first instructor; trainees, exercises (environment, weather, time, activities, date, status) with assignments; the trainer applies an open exercise when an assigned trainee types their name, and links their results to it; live participation view; equipment inventory with inspections and maintenance records; CSV reports; trainees see only their own results; CORS locked to listed origins. Not done: PDF reports, trainee login inside the trainer (results are still matched by typed name), per-instructor ownership of groups |
-| 7 Optimisation and testing | First part done | GPU memory leaks fixed (rebuilt scenes, the held weapon and viewer models were never disposed: geometries grew from about 240 to 5,800 over a session; now steady at about 370, shared resources protected); keyboard and gamepad control of the rack, the bench drills and the equipment viewer; phone layout (folding toolbar, viewer panel below the model, pinch zoom); FIBUA end screen refreshed; damaged saved scores no longer break Test mode; dashboard showed tabs while logged out (fixed). New browser tests: input, persistence, phone, performance budgets; server restart test. Measured on the HD 620, Low tier: 60 fps in every scene. Not done: equipment viewer inside VR (no headset available to test), real phone and real gamepad checks (emulated in tests), screen-reader review |
+| 7 Optimisation and testing | First part done | GPU memory leaks fixed (rebuilt scenes, the held weapon and viewer models were never disposed: geometries grew from about 240 to 5,800 over a session; now steady at about 370, shared resources protected); keyboard and gamepad control of the rack, the bench drills and the equipment viewer; phone layout (folding toolbar, viewer panel below the model, pinch zoom); FIBUA end screen refreshed; damaged saved scores no longer break Test mode; dashboard showed tabs while logged out (fixed). New browser tests: input, persistence, phone, performance budgets; server restart test. Measured on the HD 620, Low tier: 60 fps in every scene with the 60 fps display limit on and automatic resolution (superseded by the Phase 0 baseline below, measured uncapped at 100% resolution). Not done: equipment viewer inside VR (no headset available to test), real phone and real gamepad checks (emulated in tests), screen-reader review |
+| Expansion Phase 0 Performance baseline | Done for 1280×720 (approved 2026-12-14); 1920×1080 indicative only | Official baseline `docs/perf/baseline-2026-12-14-low.json` (1280×720, 3 valid runs, uncapped, 100% resolution, load gate). Frame time within 20 ms in every scene (12.9–16.0 ms); draw calls over 250 in armoury 485, FIBUA 415, both ranges 275; triangles ≤ 427k; start-up 9.8 s (over 8 s). 1920×1080: 24.8–41.4 ms median, over budget, from 3 valid runs across two attempts, not a complete baseline. Details, limitations and the optimisation list: [perf/README.md](perf/README.md) |
+| Expansion Phase 1 Foundation | Done, approved 2026-12-14 | Migration 0003: departments (tree), roles and permission strings (7 built-in roles, custom roles, department-limited grants, no privilege escalation; instructor and trainee keep their exact rights), append-only audit log and event log (SQLite triggers), operations and training catalogue (77 entries with evidence-based status). Every write is audited and publishes a domain event; in-process subscribers run after commit. Dashboard tabs follow permissions; new Catalogue, Departments & roles and Audit log tabs. `frontend/src/sim/`: fixed-step seeded simulation core with save and load (not used by the trainer yet; trainer build unchanged). Tests: pytest 50 on Python 3.13 and 3.11, sim 6, foundation.mjs 30, dashboard 26, smoke 49, input 21, persist 6, mobile 13. Matrix: [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md) |
 
 
 ---
@@ -200,10 +202,54 @@ Effort assumes one developer (me) with your review. **Art is the long pole.** Ti
 
 ### Performance budget (Low tier, HD 620, 1080p display)
 - 30 fps minimum, 60 fps target in Armoury, Range and Equipment
-- ≤ 250 draw calls, ≤ 500k visible triangles
+- ≤ 250 draw calls **in total, including the shadow pass** (decided 2026-12-14), ≤ 500k visible triangles
+- Automated test thresholds (`frontend/tests/perf.mjs`): median frame time ≤ 20 ms, 90th percentile ≤ 33.4 ms, start-up ≤ 8 s, built trainer ≤ 12 MB
 - ≤ 300 MB GPU memory (KTX2 makes this feasible)
 - ≤ 60 MB download per environment, cached after first load
 - Loading under 15 s on the local network
+
+#### Note: what the draw-call number includes (checked 2026-12-14)
+
+The performance meter and `frontend/tests/perf.mjs` read `renderer.info.render.calls`. In three.js r187 that counter is
+reset at the start of each `renderer.render()` call, and the sun's shadow map is drawn inside the same call
+(`shadowMap.render()`, every frame, because `shadowMap.autoUpdate` stays `true`). Every shadow-casting object that
+falls inside the shadow camera is drawn once more for the shadow map. **The number is therefore main pass + shadow
+pass.** The budget above was written without saying which one it means.
+
+Measured split (Low tier, village, 1280×720, one frame; draw counts do not depend on machine load):
+
+| Scene | Total (meter) | Main pass | Shadow pass |
+|---|---|---|---|
+| Armoury | 485 | 303 | 182 |
+| Standing targets | 274 | 195 | 79 |
+| Bench drill | 249 | 179 | 70 |
+| FIBUA, moving | 423 | 277 | 146 |
+
+Even the main pass alone is over 250 in the Armoury and FIBUA. Where the draws come from:
+- **Village:** 116–135 main-pass draws from instanced batches (`env-village`), plus 13–14 in the shadow pass.
+- **Armoury rack:** each weapon is drawn as separate part meshes, so the drills can move single parts. That makes about 130 main draws, and the same again for the shadow map.
+- **FIBUA people:** the eye and eyebrow meshes cast shadows (about 36 shadow draws), although the shadow they add cannot be seen at shadow-map resolution.
+
+**Decision (2026-12-14):** 250 is the total, shadow pass included (also stated in master specification Part A §19).
+The budget is unchanged; the scenes over it are listed as failing, and the work to bring them under is in the
+optimisation list of [perf/README.md](perf/README.md).
+
+#### Phase 0 baseline (2026-12-14)
+
+Official, 1280×720, Low tier, HD 620, uncapped, resolution held at 100%, three valid runs that agree:
+
+| Scene | Median frame time | Worst p90 | Draw calls | Triangles |
+|---|---|---|---|---|
+| Armoury | 14.6 ms | 29.0 ms | **485** (over) | 203k |
+| Standing targets | 13.3 ms | 18.6 ms | **275** (over) | 187k |
+| Moving targets | 12.9 ms | 17.2 ms | **275** (over) | 186k |
+| Bench drill | 14.4 ms | 29.6 ms | 249 | 185k |
+| FIBUA, moving | 16.0 ms | 33.3 ms | **415** (over) | 427k |
+| Equipment viewer | 4.1 ms | 5.6 ms | 45 | 5k |
+
+Start-up 9.8 s (over the 8 s budget); built trainer 10.4 MB; GPU memory steady over a long session. 1920×1080 is
+indicative only (24.8–41.4 ms median in the 3D scenes, over budget). The 1080p display target above is therefore not
+met at full resolution by the Low tier today.
 
 ## 11. Decisions needed before I start
 
@@ -213,3 +259,35 @@ Effort assumes one developer (me) with your review. **Art is the long pole.** Ti
 4. **Assets:** OK to use the CC0 sources listed above. Mixamo needs an Adobe account owned by you; I can't create accounts.
 5. **Hardware:** is there any instructor PC with a dedicated GPU? If so, I will tune the High tier for it.
 6. **Realism boundary:** confirm the approach in section 6: regional look, fictional places, no copies of real locations.
+
+## 12. Expansion decisions (approved 2026-12-14)
+
+The expansion into operations, environments and soldier life is planned in [EXPANSION_PLAN.md](EXPANSION_PLAN.md).
+Approved: Phase 0 (a reliable performance baseline) comes first; environment order rural → mountain → savannah →
+jungle → urban → desert, each a genuine 3D environment; fictional locations with generic uniforms and equipment
+(RDF-inspired, public information only); general public safety and humanitarian guidance, unverified procedures
+marked as placeholders; simulated soldier identities only; every existing feature kept. No commits without review.
+
+## 13. Foundation architecture (expansion Phase 1, 2026-12-14)
+
+- **Permissions.** `backend/app/services/permissions.py` holds the permission strings and the built-in roles.
+  Endpoints use `Depends(require("<permission>"))`, which returns an `Access` object that says which departments
+  the caller may touch (`None` = all). Roles are rows in `roles` / `role_permissions`; `users.role` holds the role
+  key. New modules add their permissions to `PERMISSIONS` and grant them in a migration.
+- **Audit.** `services/audit.record()` adds the audit row to the same transaction as the change, so a refused or
+  rolled-back change leaves no entry. Snapshots drop secrets and store only changed fields for updates.
+- **Events.** `services/events.publish()` stores a `DomainEvent` in the same transaction; after commit, in-process
+  subscribers (`events.subscribe(prefix, fn)`) receive it. Polling `/api/events?since_id=` gives live views. A later
+  phase can add a push channel (WebSocket or server-sent events) on top without changing publishers.
+- **Simulation state.** `frontend/src/sim/simulation.js` advances in fixed 0.1 s steps with named seeded random
+  streams, plain-JSON state and an event log. Environment, weather and scenario systems (Phases 3–5) are written
+  as systems on it, so the same seed and inputs give the same exercise on every machine and frame rate.
+- **Behaviour changes.** `own_trainee` now returns the linked trainee record for an account of any role (before:
+  trainee accounts only), so an account moved to another role still sees its own results. The dashboard title is
+  "TacSim Dashboard" (was "TacSim Instructor Dashboard"). A failed login is audited with the account name only when
+  the account exists.
+- **Known limits.** Exercises and accounts are not department-limited. The audit and event logs have no retention
+  policy yet. Migration 0003 rebuilds the users, trainees and equipment_items tables (SQLite batch mode); this is safe
+  because SQLite foreign-key enforcement is off in TacSim. If it is ever turned on, migrations that rebuild a
+  referenced table must turn it off first, or login sessions and trainee links would be lost.
+- **Python.** Runs on 3.13 (the project venv) and 3.11 (tested in a separate venv). No 3.12+ syntax.

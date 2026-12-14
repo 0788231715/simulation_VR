@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.auth import router as auth_router
+from app.api.foundation import router as foundation_router
 from app.api.platform import router as platform_router
 from app.api.sessions import router
 from app.config import settings
@@ -29,6 +30,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_cr
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(platform_router)
+app.include_router(foundation_router)
 app.mount("/dashboard", StaticFiles(directory=ROOT / "dashboard", html=True), name="dashboard")
 
 # The trainer is built by Vite into frontend/dist (`npm run build` in frontend/).

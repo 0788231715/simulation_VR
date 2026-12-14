@@ -21,7 +21,8 @@ async def init_db():
     import asyncio
     import logging
 
-    import app.models.platform  # noqa: F401  (registers the tables)
+    import app.models.foundation  # noqa: F401  (registers the tables)
+    import app.models.platform  # noqa: F401
     import app.models.session  # noqa: F401
     from app.database.migrate import upgrade
 

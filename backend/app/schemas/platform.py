@@ -8,7 +8,8 @@ Environment = Literal["village", "plain"]
 TimeOfDay = Literal["dawn", "morning", "midday", "afternoon", "dusk", "night", "live"]
 Weather = Literal["clear", "overcast", "mist", "rain"]
 Activity = Literal["stand", "move", "dis", "asm", "test", "fibua"]
-Role = Literal["instructor", "trainee"]
+# A roles.key; checked against the roles table by the API (built-in: admin, instructor, trainee, auditor, ...)
+RoleKey = Field(min_length=3, max_length=20, pattern=r"^[a-z][a-z0-9_]+$")
 Status = Literal["planned", "open", "closed"]
 ItemStatus = Literal["serviceable", "unserviceable", "in_repair", "retired"]
 
@@ -18,7 +19,7 @@ Username = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
 class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    @field_validator("created_at", check_fields=False)
+    @field_validator("created_at", "at", "updated_at", check_fields=False)
     @classmethod
     def utc(cls, v):
         return v.replace(tzinfo=timezone.utc) if isinstance(v, datetime) and v.tzinfo is None else v
@@ -38,15 +39,18 @@ class PasswordChange(BaseModel):
 class UserIn(BaseModel):
     username: str = Username
     display_name: str = Field(default="", max_length=80)
-    role: Role
+    role: str = RoleKey
     password: str = Field(max_length=200)
     trainee_id: int | None = None   # link a trainee account to its trainee record
+    department_id: int | None = None
 
 
 class UserPatch(BaseModel):
     display_name: str | None = Field(default=None, max_length=80)
     active: bool | None = None
     password: str | None = Field(default=None, max_length=200)
+    role: str | None = Field(default=None, min_length=3, max_length=20, pattern=r"^[a-z][a-z0-9_]+$")
+    department_id: int | None = None
 
 
 class UserOut(Out):
@@ -54,8 +58,13 @@ class UserOut(Out):
     username: str
     display_name: str
     role: str
+    department_id: int | None = None
     active: bool
     created_at: datetime
+
+
+class MeOut(UserOut):
+    permissions: dict[str, str] = {}   # permission -> scope (all | department)
 
 
 # ---- trainees
@@ -63,6 +72,7 @@ class TraineeIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     group: str = Field(default="", max_length=60)
     notes: str = Field(default="", max_length=2000)
+    department_id: int | None = None
 
 
 class TraineePatch(BaseModel):
@@ -70,6 +80,7 @@ class TraineePatch(BaseModel):
     group: str | None = Field(default=None, max_length=60)
     notes: str | None = Field(default=None, max_length=2000)
     active: bool | None = None
+    department_id: int | None = None
 
 
 class TraineeOut(Out):
@@ -79,6 +90,7 @@ class TraineeOut(Out):
     notes: str
     active: bool
     user_id: int | None
+    department_id: int | None = None
     created_at: datetime
 
 
@@ -139,6 +151,7 @@ class ItemIn(BaseModel):
     status: ItemStatus = "serviceable"
     location: str = Field(default="", max_length=60)
     notes: str = Field(default="", max_length=2000)
+    department_id: int | None = None
 
 
 class ItemPatch(BaseModel):
@@ -146,6 +159,7 @@ class ItemPatch(BaseModel):
     status: ItemStatus | None = None
     location: str | None = Field(default=None, max_length=60)
     notes: str | None = Field(default=None, max_length=2000)
+    department_id: int | None = None
 
 
 class ItemOut(Out):
@@ -155,6 +169,7 @@ class ItemOut(Out):
     status: str
     location: str
     notes: str
+    department_id: int | None = None
     created_at: datetime
 
 

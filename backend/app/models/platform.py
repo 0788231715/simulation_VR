@@ -5,6 +5,7 @@ from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Strin
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.session import Base
+from app.models import foundation  # noqa: F401  (departments table, referenced below)
 
 now = lambda: datetime.now(timezone.utc)  # noqa: E731
 
@@ -14,7 +15,8 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(40), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(80), default="")
-    role: Mapped[str] = mapped_column(String(20))  # instructor | trainee
+    role: Mapped[str] = mapped_column(String(20))  # a roles.key: admin, instructor, trainee, ... (see app.services.permissions)
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"), default=None, index=True)
     password_hash: Mapped[str] = mapped_column(String(200))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -35,6 +37,7 @@ class Trainee(Base):
     group: Mapped[str] = mapped_column(String(60), default="")             # class / platoon / course group
     notes: Mapped[str] = mapped_column(Text, default="")
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), unique=True, default=None)
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"), default=None, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -72,6 +75,7 @@ class EquipmentItem(Base):
     label: Mapped[str] = mapped_column(String(60), unique=True)         # inventory number
     status: Mapped[str] = mapped_column(String(20), default="serviceable")  # serviceable | unserviceable | in_repair | retired
     location: Mapped[str] = mapped_column(String(60), default="")
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"), default=None, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

@@ -1,0 +1,170 @@
+{
+  "machine": {
+    "date": "2026-12-14T03:55:00.384Z",
+    "platform": "win32",
+    "node": "v25.2.0",
+    "onMains": true,
+    "batteryStatus": "2",
+    "batteryPercent": "100",
+    "powerPlan": "Balanced",
+    "gpuDriver": "31.0.101.2121",
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "ramGB": 7.9,
+    "otherChromeAtStart": {
+      "processes": 0,
+      "privateMB": 0
+    },
+    "chrome": "158.0.8127.108"
+  },
+  "comparable": true,
+  "settings": {
+    "tier": "low",
+    "runs": 3,
+    "uncapped": true,
+    "pinnedResolution": true,
+    "seed": 1,
+    "weather": "clear",
+    "time": "09:00",
+    "environment": "village",
+    "loadGate": {
+      "maxOtherCpu": 25,
+      "maxOtherGpu": 15,
+      "minFreeMB": 1024,
+      "idleWaitS": 180
+    },
+    "consistency": {
+      "maxSpreadPct": 25,
+      "orMs": 2
+    }
+  },
+  "discarded": [
+    {
+      "size": "1280x720",
+      "attempt": 1,
+      "reason": "machine busy during armoury: other programs used 54% CPU (limit 25)"
+    },
+    {
+      "size": "1280x720",
+      "attempt": 2,
+      "reason": "machine busy during armoury: other programs used 51% CPU (limit 25)"
+    },
+    {
+      "size": "1280x720",
+      "attempt": 3,
+      "reason": "machine busy before the run: other programs used 90% CPU (limit 25); 259 MB RAM free (need 1024)",
+      "load": {
+        "ok": false,
+        "otherCpu": 90,
+        "otherGpu": 6,
+        "freeMB": 259,
+        "waitedS": 183,
+        "reason": "other programs used 90% CPU (limit 25); 259 MB RAM free (need 1024)"
+      }
+    },
+    {
+      "size": "1280x720",
+      "attempt": 4,
+      "reason": "machine busy before the run: other programs used 74% CPU (limit 25)",
+      "load": {
+        "ok": false,
+        "otherCpu": 74,
+        "otherGpu": 8,
+        "freeMB": 1073,
+        "waitedS": 187,
+        "reason": "other programs used 74% CPU (limit 25)"
+      }
+    },
+    {
+      "size": "1280x720",
+      "attempt": 5,
+      "reason": "machine busy before the run: other programs used 27% CPU (limit 25)",
+      "load": {
+        "ok": false,
+        "otherCpu": 27,
+        "otherGpu": 1,
+        "freeMB": 1042,
+        "waitedS": 186,
+        "reason": "other programs used 27% CPU (limit 25)"
+      }
+    },
+    {
+      "size": "1920x1080",
+      "attempt": 1,
+      "reason": "machine busy before the run: other programs used 37% CPU (limit 25)",
+      "load": {
+        "ok": false,
+        "otherCpu": 37,
+        "otherGpu": 1,
+        "freeMB": 1174,
+        "waitedS": 187,
+        "reason": "other programs used 37% CPU (limit 25)"
+      }
+    },
+    {
+      "size": "1920x1080",
+      "attempt": 2,
+      "reason": "machine busy before the run: other programs used 62% CPU (limit 25); 889 MB RAM free (need 1024); other programs used 24% GPU (limit 15)",
+      "load": {
+        "ok": false,
+        "otherCpu": 62,
+        "otherGpu": 24,
+        "freeMB": 889,
+        "waitedS": 188,
+        "reason": "other programs used 62% CPU (limit 25); 889 MB RAM free (need 1024); other programs used 24% GPU (limit 15)"
+      }
+    },
+    {
+      "size": "1920x1080",
+      "attempt": 3,
+      "reason": "machine busy before the run: other programs used 75% CPU (limit 25); 970 MB RAM free (need 1024); other programs used 20% GPU (limit 15)",
+      "load": {
+        "ok": false,
+        "otherCpu": 75,
+        "otherGpu": 20,
+        "freeMB": 970,
+        "waitedS": 191,
+        "reason": "other programs used 75% CPU (limit 25); 970 MB RAM free (need 1024); other programs used 20% GPU (limit 15)"
+      }
+    },
+    {
+      "size": "1920x1080",
+      "attempt": 4,
+      "reason": "machine busy before the run: other programs used 42% CPU (limit 25)",
+      "load": {
+        "ok": false,
+        "otherCpu": 42,
+        "otherGpu": 1,
+        "freeMB": 1558,
+        "waitedS": 190,
+        "reason": "other programs used 42% CPU (limit 25)"
+      }
+    },
+    {
+      "size": "1920x1080",
+      "attempt": 5,
+      "reason": "machine busy before the run: other programs used 37% CPU (limit 25)",
+      "load": {
+        "ok": false,
+        "otherCpu": 37,
+        "otherGpu": 10,
+        "freeMB": 1125,
+        "waitedS": 186,
+        "reason": "other programs used 37% CPU (limit 25)"
+      }
+    }
+  ],
+  "budgets": {
+    "medianMs": 20,
+    "p90Ms": 33.4,
+    "drawCalls": 250,
+    "triangles": 500000,
+    "startupMs": 8000,
+    "distMB": 12
+  },
+  "distMB": 10.4,
+  "sizes": {},
+  "error": "1920x1080: only 0 of 3 runs were valid (see discarded)",
+  "passed": 1,
+  "checks": 3,
+  "complete": false
+}

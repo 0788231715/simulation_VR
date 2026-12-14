@@ -8,15 +8,18 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.deps import current_user, instructor, own_trainee
+from app.auth.deps import current_user, own_trainee
 from app.auth.security import hash_password, password_problem
 from app.database.session import get_db
+from app.models.foundation import Department, Role, RolePermission
 from app.models.platform import Assignment, AuthToken, EquipmentItem, Exercise, Inspection, MaintenanceRecord, Trainee, User
 from app.models.session import TrainingSession
 from app.schemas.platform import (AssignIn, ExerciseIn, ExerciseOut, ExercisePatch, InspectionIn, InspectionOut, ItemIn,
                                   ItemOut, ItemPatch, MaintenanceIn, MaintenanceOut, TraineeIn, TraineeOut,
                                   TraineePatch, TrainerExercise, UserIn, UserOut, UserPatch)
 from app.schemas.session import SessionOut
+from app.services import audit
+from app.services.permissions import Access, access, covers, grants, require
 
 router = APIRouter(prefix="/api", tags=["platform"])
 
@@ -41,16 +44,44 @@ def _patch(row, body):
         setattr(row, k, v)
 
 
+async def _department(db: AsyncSession, dept_id: int | None):
+    if dept_id is not None and not await db.get(Department, dept_id):
+        raise HTTPException(404, "Department not found.")
+
+
+async def _role_grants(db: AsyncSession, key: str) -> dict[str, str]:
+    if not await db.get(Role, key):
+        raise HTTPException(400, f"Unknown role: {key}")
+    return {p: s for p, s in (await db.execute(select(RolePermission.permission, RolePermission.scope)
+                                               .where(RolePermission.role_key == key))).all()}
+
+
+async def _results_access(db: AsyncSession, user: User, trainee: Trainee | None) -> bool:
+    """May this user see that trainee's results? Their own always; others with results.read_all in scope."""
+    if trainee is not None and trainee.user_id == user.id:
+        return True
+    a = await access(db, user, "results.read_all")
+    return a is not None and (trainee is None and a.depts is None or trainee is not None and a.allows(trainee.department_id))
+
+
+async def scoped_trainee_ids(db: AsyncSession, a: Access):
+    """None when every trainee is in scope, otherwise a subquery of the trainee ids in the caller's departments."""
+    return None if a.depts is None else select(Trainee.id).where(Trainee.department_id.in_(a.depts))
+
+
 # ---- accounts (instructors manage them) ------------------------------------------------------------
 @router.get("/users", response_model=list[UserOut])
-async def list_users(_: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def list_users(_: Access = Depends(require("users.manage")), db: AsyncSession = Depends(get_db)):
     return (await db.execute(select(User).order_by(User.role, User.username))).scalars().all()
 
 
 @router.post("/users", response_model=UserOut, status_code=201)
-async def create_user(body: UserIn, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def create_user(body: UserIn, a: Access = Depends(require("users.manage")), db: AsyncSession = Depends(get_db)):
     if p := password_problem(body.password):
         raise HTTPException(400, p)
+    if not covers(await grants(db, a.user), await _role_grants(db, body.role)):
+        raise HTTPException(403, "You cannot create an account with more rights than your own.")
+    await _department(db, body.department_id)
     trainee = None
     if body.trainee_id is not None:
         if body.role != "trainee":
@@ -58,21 +89,44 @@ async def create_user(body: UserIn, _: User = Depends(instructor), db: AsyncSess
         trainee = await _get(db, Trainee, body.trainee_id, "Trainee")
         if trainee.user_id:
             raise HTTPException(409, "That trainee already has an account.")
-    user = User(username=body.username, display_name=body.display_name, role=body.role, password_hash=hash_password(body.password), active=True)
+    user = User(username=body.username, display_name=body.display_name, role=body.role, department_id=body.department_id,
+                password_hash=hash_password(body.password), active=True)
     db.add(user)
-    await _commit(db, "An account with that username")
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "An account with that username already exists.")
     if trainee:
         trainee.user_id = user.id
-        await db.commit()
+    audit.record(db, "user.created", actor=a.user, entity="user", entity_id=user.id, after=audit.snapshot(user),
+                 department_id=user.department_id, summary=f"Account {user.username} ({user.role}) created", ip=a.ip)
+    await db.commit()
     await db.refresh(user)
     return user
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
-async def update_user(user_id: int, body: UserPatch, me: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def update_user(user_id: int, body: UserPatch, a: Access = Depends(require("users.manage")), db: AsyncSession = Depends(get_db)):
+    me = a.user
     user = await _get(db, User, user_id, "Account")
+    mine = await grants(db, me)
+    current = await _role_grants(db, user.role)
+    if not covers(mine, current):
+        raise HTTPException(403, "You cannot change an account that has more rights than your own.")
     if body.active is False and user.id == me.id:
         raise HTTPException(400, "You cannot deactivate your own account.")
+    before = audit.snapshot(user)
+    if body.role is not None and body.role != user.role:
+        if user.id == me.id:
+            raise HTTPException(400, "You cannot change your own role.")
+        if not covers(mine, await _role_grants(db, body.role)):
+            raise HTTPException(403, "You cannot give an account more rights than your own.")
+    if "department_id" in body.model_fields_set:
+        await _department(db, body.department_id)
+        user.department_id = body.department_id
+    if body.role is not None:
+        user.role = body.role
     if body.password is not None:
         if p := password_problem(body.password):
             raise HTTPException(400, p)
@@ -81,8 +135,13 @@ async def update_user(user_id: int, body: UserPatch, me: User = Depends(instruct
         user.display_name = body.display_name
     if body.active is not None:
         user.active = body.active
-    if body.password is not None or body.active is False:
-        await db.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
+    if body.password is not None or body.active is False or (body.role is not None and body.role != before["role"]):
+        await db.execute(delete(AuthToken).where(AuthToken.user_id == user.id))   # rights changed: log the account out
+    after = audit.snapshot(user)
+    if body.password is not None:
+        after["password_reset"] = True   # recorded as a fact; the password itself is never stored
+    audit.record(db, "user.updated", actor=me, entity="user", entity_id=user.id, before=before, after=after,
+                 department_id=user.department_id, summary=f"Account {user.username} updated", ip=a.ip)
     await db.commit()
     await db.refresh(user)
     return user
@@ -99,26 +158,45 @@ async def _name_free(db: AsyncSession, name: str, except_id: int | None = None):
 
 # ---- trainees ----------------------------------------------------------------------------------------
 @router.get("/trainees", response_model=list[TraineeOut])
-async def list_trainees(_: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    return (await db.execute(select(Trainee).order_by(Trainee.group, Trainee.name))).scalars().all()
+async def list_trainees(a: Access = Depends(require("trainees.read")), db: AsyncSession = Depends(get_db)):
+    return (await db.execute(a.where(select(Trainee), Trainee.department_id).order_by(Trainee.group, Trainee.name))).scalars().all()
 
 
 @router.post("/trainees", response_model=TraineeOut, status_code=201)
-async def create_trainee(body: TraineeIn, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def create_trainee(body: TraineeIn, a: Access = Depends(require("trainees.manage")), db: AsyncSession = Depends(get_db)):
     await _name_free(db, body.name)
-    t = Trainee(**body.model_dump(), active=True)
+    data = body.model_dump()
+    if data["department_id"] is None and a.depts is not None:
+        data["department_id"] = a.user.department_id   # department-limited staff add trainees to their own department
+    await _department(db, data["department_id"])
+    a.check(data["department_id"])
+    t = Trainee(**data, active=True)
     db.add(t)
-    await _commit(db, "A trainee with that name")
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "A trainee with that name already exists.")
+    audit.record(db, "trainee.created", actor=a.user, entity="trainee", entity_id=t.id, after=audit.snapshot(t),
+                 department_id=t.department_id, summary=f"Trainee {t.name} added", ip=a.ip)
+    await db.commit()
     await db.refresh(t)
     return t
 
 
 @router.patch("/trainees/{trainee_id}", response_model=TraineeOut)
-async def update_trainee(trainee_id: int, body: TraineePatch, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def update_trainee(trainee_id: int, body: TraineePatch, a: Access = Depends(require("trainees.manage")), db: AsyncSession = Depends(get_db)):
     t = await _get(db, Trainee, trainee_id, "Trainee")
+    a.check(t.department_id)
     if body.name is not None:
         await _name_free(db, body.name, t.id)
+    if "department_id" in body.model_fields_set:
+        await _department(db, body.department_id)
+        a.check(body.department_id)
+    before = audit.snapshot(t)
     _patch(t, body)
+    audit.record(db, "trainee.updated", actor=a.user, entity="trainee", entity_id=t.id, before=before, after=audit.snapshot(t),
+                 department_id=t.department_id, summary=f"Trainee {t.name} updated", ip=a.ip)
     await _commit(db, "A trainee with that name")
     await db.refresh(t)
     return t
@@ -127,7 +205,7 @@ async def update_trainee(trainee_id: int, body: TraineePatch, _: User = Depends(
 @router.get("/trainees/{trainee_id}/summary")
 async def trainee_summary(trainee_id: int, user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
     t = await _get(db, Trainee, trainee_id, "Trainee")
-    if user.role != "instructor" and t.user_id != user.id:
+    if not await _results_access(db, user, t):
         raise HTTPException(403, "You can only see your own results.")
     rows = (await db.execute(select(TrainingSession.mode, func.count(), func.avg(TrainingSession.accuracy), func.max(TrainingSession.score))
                              .where(TrainingSession.trainee_id == t.id).group_by(TrainingSession.mode))).all()
@@ -137,48 +215,61 @@ async def trainee_summary(trainee_id: int, user: User = Depends(current_user), d
 
 # ---- exercises ---------------------------------------------------------------------------------------
 @router.get("/exercises", response_model=list[ExerciseOut])
-async def list_exercises(_: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def list_exercises(_: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
     return (await db.execute(select(Exercise).order_by(Exercise.created_at.desc()))).scalars().all()
 
 
 @router.post("/exercises", response_model=ExerciseOut, status_code=201)
-async def create_exercise(body: ExerciseIn, me: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    e = Exercise(**body.model_dump(), created_by=me.id)
+async def create_exercise(body: ExerciseIn, a: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
+    e = Exercise(**body.model_dump(), created_by=a.user.id)
     db.add(e)
+    await db.flush()
+    audit.record(db, "exercise.created", actor=a.user, entity="exercise", entity_id=e.id, after=audit.snapshot(e),
+                 summary=f"Exercise {e.title} planned", ip=a.ip)
     await db.commit()
     await db.refresh(e)
     return e
 
 
 @router.patch("/exercises/{exercise_id}", response_model=ExerciseOut)
-async def update_exercise(exercise_id: int, body: ExercisePatch, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def update_exercise(exercise_id: int, body: ExercisePatch, a: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
     e = await _get(db, Exercise, exercise_id, "Exercise")
+    before = audit.snapshot(e)
     _patch(e, body)
+    audit.record(db, "exercise.updated", actor=a.user, entity="exercise", entity_id=e.id, before=before, after=audit.snapshot(e),
+                 summary=f"Exercise {e.title} updated" + (f" (now {e.status})" if e.status != before["status"] else ""), ip=a.ip)
     await db.commit()
     await db.refresh(e)
     return e
 
 
 @router.post("/exercises/{exercise_id}/assign", status_code=204)
-async def assign(exercise_id: int, body: AssignIn, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    await _get(db, Exercise, exercise_id, "Exercise")
+async def assign(exercise_id: int, body: AssignIn, a: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
+    e = await _get(db, Exercise, exercise_id, "Exercise")
     have = set((await db.execute(select(Assignment.trainee_id).where(Assignment.exercise_id == exercise_id))).scalars())
     known = set((await db.execute(select(Trainee.id).where(Trainee.id.in_(body.trainee_ids)))).scalars())
     if missing := set(body.trainee_ids) - known:
         raise HTTPException(404, f"Unknown trainee ids: {sorted(missing)}")
-    for tid in set(body.trainee_ids) - have:
+    new = sorted(set(body.trainee_ids) - have)
+    for tid in new:
         db.add(Assignment(exercise_id=exercise_id, trainee_id=tid))
+    if new:
+        audit.record(db, "exercise.assigned", actor=a.user, entity="exercise", entity_id=exercise_id, after={"trainee_ids": new},
+                     summary=f"{len(new)} trainee(s) assigned to {e.title}", ip=a.ip)
     await db.commit()
 
 
 @router.delete("/exercises/{exercise_id}/assign/{trainee_id}", status_code=204)
-async def unassign(exercise_id: int, trainee_id: int, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    await db.execute(delete(Assignment).where(Assignment.exercise_id == exercise_id, Assignment.trainee_id == trainee_id))
+async def unassign(exercise_id: int, trainee_id: int, a: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
+    r = await db.execute(delete(Assignment).where(Assignment.exercise_id == exercise_id, Assignment.trainee_id == trainee_id))
+    if r.rowcount:
+        audit.record(db, "exercise.unassigned", actor=a.user, entity="exercise", entity_id=exercise_id, before={"trainee_ids": [trainee_id]},
+                     summary=f"Trainee {trainee_id} removed from exercise {exercise_id}", ip=a.ip)
     await db.commit()
 
 
 @router.get("/exercises/{exercise_id}/participation")
-async def participation(exercise_id: int, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def participation(exercise_id: int, _: Access = Depends(require("exercises.manage")), db: AsyncSession = Depends(get_db)):
     """Assigned trainees and what they have done in this exercise so far (refresh for a live view)."""
     e = await _get(db, Exercise, exercise_id, "Exercise")
     trainees = (await db.execute(select(Trainee).join(Assignment, Assignment.trainee_id == Trainee.id)
@@ -217,53 +308,86 @@ async def open_exercise_for(db: AsyncSession, name: str) -> Exercise | None:
 
 # ---- equipment records ---------------------------------------------------------------------------------
 @router.get("/equipment", response_model=list[ItemOut])
-async def list_items(_: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    return (await db.execute(select(EquipmentItem).order_by(EquipmentItem.kind, EquipmentItem.label))).scalars().all()
+async def list_items(a: Access = Depends(require("equipment.read")), db: AsyncSession = Depends(get_db)):
+    return (await db.execute(a.where(select(EquipmentItem), EquipmentItem.department_id)
+                             .order_by(EquipmentItem.kind, EquipmentItem.label))).scalars().all()
+
+
+async def _item(db: AsyncSession, a: Access, item_id: int) -> EquipmentItem:
+    i = await _get(db, EquipmentItem, item_id, "Item")
+    a.check(i.department_id)
+    return i
 
 
 @router.post("/equipment", response_model=ItemOut, status_code=201)
-async def create_item(body: ItemIn, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    i = EquipmentItem(**body.model_dump())
+async def create_item(body: ItemIn, a: Access = Depends(require("equipment.manage")), db: AsyncSession = Depends(get_db)):
+    data = body.model_dump()
+    if data["department_id"] is None and a.depts is not None:
+        data["department_id"] = a.user.department_id
+    await _department(db, data["department_id"])
+    a.check(data["department_id"])
+    i = EquipmentItem(**data)
     db.add(i)
-    await _commit(db, "An item with that inventory number")
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "An item with that inventory number already exists.")
+    audit.record(db, "equipment.created", actor=a.user, entity="equipment", entity_id=i.id, after=audit.snapshot(i),
+                 department_id=i.department_id, summary=f"Item {i.label} ({i.kind}) added", ip=a.ip)
+    await db.commit()
     await db.refresh(i)
     return i
 
 
 @router.patch("/equipment/{item_id}", response_model=ItemOut)
-async def update_item(item_id: int, body: ItemPatch, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    i = await _get(db, EquipmentItem, item_id, "Item")
+async def update_item(item_id: int, body: ItemPatch, a: Access = Depends(require("equipment.manage")), db: AsyncSession = Depends(get_db)):
+    i = await _item(db, a, item_id)
+    if "department_id" in body.model_fields_set:
+        await _department(db, body.department_id)
+        a.check(body.department_id)
+    before = audit.snapshot(i)
     _patch(i, body)
+    audit.record(db, "equipment.updated", actor=a.user, entity="equipment", entity_id=i.id, before=before, after=audit.snapshot(i),
+                 department_id=i.department_id, summary=f"Item {i.label} updated", ip=a.ip)
     await db.commit()
     await db.refresh(i)
     return i
 
 
 @router.get("/equipment/{item_id}/inspections", response_model=list[InspectionOut])
-async def list_inspections(item_id: int, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def list_inspections(item_id: int, a: Access = Depends(require("equipment.read")), db: AsyncSession = Depends(get_db)):
+    await _item(db, a, item_id)
     return (await db.execute(select(Inspection).where(Inspection.item_id == item_id).order_by(Inspection.created_at.desc()))).scalars().all()
 
 
 @router.post("/equipment/{item_id}/inspections", response_model=InspectionOut, status_code=201)
-async def add_inspection(item_id: int, body: InspectionIn, me: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    await _get(db, EquipmentItem, item_id, "Item")
-    row = Inspection(item_id=item_id, inspector_id=me.id, result=body.result, checklist=[c.model_dump() for c in body.checklist], notes=body.notes)
+async def add_inspection(item_id: int, body: InspectionIn, a: Access = Depends(require("equipment.manage")), db: AsyncSession = Depends(get_db)):
+    i = await _item(db, a, item_id)
+    row = Inspection(item_id=item_id, inspector_id=a.user.id, result=body.result, checklist=[c.model_dump() for c in body.checklist], notes=body.notes)
     db.add(row)
+    await db.flush()
+    audit.record(db, "equipment.inspected", actor=a.user, entity="equipment", entity_id=item_id, after=audit.snapshot(row),
+                 department_id=i.department_id, summary=f"Item {i.label} inspected: {body.result}", ip=a.ip)
     await db.commit()
     await db.refresh(row)
     return row
 
 
 @router.get("/equipment/{item_id}/maintenance", response_model=list[MaintenanceOut])
-async def list_maintenance(item_id: int, _: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
+async def list_maintenance(item_id: int, a: Access = Depends(require("equipment.read")), db: AsyncSession = Depends(get_db)):
+    await _item(db, a, item_id)
     return (await db.execute(select(MaintenanceRecord).where(MaintenanceRecord.item_id == item_id).order_by(MaintenanceRecord.created_at.desc()))).scalars().all()
 
 
 @router.post("/equipment/{item_id}/maintenance", response_model=MaintenanceOut, status_code=201)
-async def add_maintenance(item_id: int, body: MaintenanceIn, me: User = Depends(instructor), db: AsyncSession = Depends(get_db)):
-    await _get(db, EquipmentItem, item_id, "Item")
-    row = MaintenanceRecord(item_id=item_id, by_id=me.id, action=body.action)
+async def add_maintenance(item_id: int, body: MaintenanceIn, a: Access = Depends(require("equipment.manage")), db: AsyncSession = Depends(get_db)):
+    i = await _item(db, a, item_id)
+    row = MaintenanceRecord(item_id=item_id, by_id=a.user.id, action=body.action)
     db.add(row)
+    await db.flush()
+    audit.record(db, "equipment.maintained", actor=a.user, entity="equipment", entity_id=item_id, after=audit.snapshot(row),
+                 department_id=i.department_id, summary=f"Maintenance recorded for item {i.label}", ip=a.ip)
     await db.commit()
     await db.refresh(row)
     return row
@@ -288,11 +412,14 @@ def _number(s: str) -> bool:
 async def sessions_csv(trainee_id: int | None = None, exercise_id: int | None = None, mode: str | None = None,
                        user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
     q = select(TrainingSession).order_by(TrainingSession.created_at)
-    if user.role != "instructor":
+    a = await access(db, user, "results.read_all")
+    if a is None:
         t = await own_trainee(user, db)
         if not t:
             raise HTTPException(403, "Your account is not linked to a trainee record.")
         trainee_id = t.id
+    elif (ids := await scoped_trainee_ids(db, a)) is not None:
+        q = q.where(TrainingSession.trainee_id.in_(ids))
     if trainee_id is not None:
         q = q.where(TrainingSession.trainee_id == trainee_id)
     if exercise_id is not None:

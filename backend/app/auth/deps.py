@@ -40,14 +40,6 @@ async def current_user(user: User | None = Depends(optional_user)) -> User:
     return user
 
 
-async def instructor(user: User = Depends(current_user)) -> User:
-    if user.role != "instructor":
-        raise HTTPException(403, "Instructors only.")
-    return user
-
-
 async def own_trainee(user: User, db: AsyncSession) -> Trainee | None:
-    """The trainee record linked to a trainee account (None for instructors or unlinked accounts)."""
-    if user.role != "trainee":
-        return None
+    """The trainee record linked to this account, if any. (Permissions: app.services.permissions.)"""
     return (await db.execute(select(Trainee).where(Trainee.user_id == user.id))).scalar_one_or_none()

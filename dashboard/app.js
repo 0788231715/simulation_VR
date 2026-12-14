@@ -7,7 +7,10 @@ const ENV = { village: "Village (fictional)", plain: "Plain ground" };
 const STATUS = { serviceable: "Serviceable", unserviceable: "Unserviceable", in_repair: "In repair", retired: "Retired" };
 // Generic record-keeping prompts only; the unit replaces them with its own inspection orders.
 const CHECKS = ["All listed parts present", "Orange inert marking visible", "INERT TRAINING MODEL plate legible", "No visible damage", "Clean"];
-let me = null, exercises = [], trainees = [], items = [], curEx = null, curItem = null, liveTimer = 0, resultsTimer = 0;
+const CSTATUS = { available: "Available", partial: "Partly built", not_built: "Not built" };
+let me = null, exercises = [], trainees = [], items = [], depts = [], curEx = null, curItem = null, liveTimer = 0, resultsTimer = 0;
+const can = p => !!(me && me.permissions && me.permissions[p]);
+const deptName = id => (depts.find(d => d.id === id) || {}).name || "-";
 
 async function api(path, opt = {}) {
   const r = await fetch(path, { credentials: "same-origin", headers: opt.body ? { "Content-Type": "application/json" } : {}, ...opt,
@@ -38,7 +41,7 @@ function showLogin() {
 }
 $("loginForm").onsubmit = async e => {
   e.preventDefault(); $("lerr").textContent = "";
-  try { me = await api("/api/auth/login", { method: "POST", body: { username: $("lu").value.trim(), password: $("lp").value } }); $("lp").value = ""; start(); }
+  try { me = await api("/api/auth/login", { method: "POST", body: { username: $("lu").value.trim(), password: $("lp").value } }); $("lp").value = ""; await start(); }
   catch (err) { fail("lerr", err); }
 };
 $("outBtn").onclick = async () => { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); showLogin(); };
@@ -49,12 +52,13 @@ $("pwSave").onclick = async e => {
   catch (err) { fail("pwErr", err); }
 };
 
-function start() {
-  const inst = me.role === "instructor";
-  document.body.classList.toggle("inst-hidden", !inst);
+async function start() {
+  me = await api("/api/auth/me");   // includes the permissions of the account's role
+  document.querySelectorAll("[data-perm]").forEach(e => e.classList.toggle("noperm", !can(e.dataset.perm)));
   $("login").hidden = true; $("tabs").hidden = false; $("outBtn").hidden = $("pwBtn").hidden = false;
   $("who").textContent = (me.display_name || me.username) + " (" + me.role + ")";
-  document.querySelector('[data-tab="results"]').textContent = inst ? "Results" : "My results";
+  document.querySelector('[data-tab="results"]').textContent = can("results.read_all") ? "Results" : "My results";
+  if (can("departments.read")) await loadDepts();
   tab("results");
   clearInterval(resultsTimer); resultsTimer = setInterval(() => { if (!$("results").hidden) loadResults(); }, 10000);
 }
@@ -62,7 +66,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dat
 function tab(name) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach(t => t.hidden = t.id !== name);
-  ({ results: loadResults, trainees: loadTrainees, exercises: loadExercises, equipment: loadItems, accounts: loadAccounts })[name]();
+  ({ results: loadResults, trainees: loadTrainees, exercises: loadExercises, equipment: loadItems, accounts: loadAccounts,
+     catalogue: loadCatalogue, org: loadOrg, audit: () => loadAudit(false) })[name]();
 }
 
 // ---- results ------------------------------------------------------------------------------------------
@@ -73,7 +78,7 @@ async function loadResults() {
   if ($("rx").value) q.set("exercise_id", $("rx").value);
   const c = new URLSearchParams(); if ($("m").value) c.set("mode", $("m").value); if ($("rx").value) c.set("exercise_id", $("rx").value);
   $("csv").href = "/api/reports/sessions.csv?" + c;
-  if (me.role === "instructor" && !exercises.length) await refreshExerciseList();
+  if (can("exercises.manage") && !exercises.length) await refreshExerciseList();
   const a = await api("/api/sessions?" + q), tb = $("tb");
   const exName = id => (exercises.find(x => x.id === id) || {}).title || "";
   tb.replaceChildren();
@@ -91,13 +96,15 @@ async function refreshExerciseList() {
 // ---- trainees -----------------------------------------------------------------------------------------
 async function loadTrainees() {
   trainees = await api("/api/trainees");
-  const users = await api("/api/users"), tb = $("ttb"); tb.replaceChildren();
+  const users = can("users.manage") ? await api("/api/users") : [], tb = $("ttb"); tb.replaceChildren();
   trainees.forEach(t => {
     const u = users.find(x => x.id === t.user_id);
     const active = el("input"); active.type = "checkbox"; active.checked = t.active; active.setAttribute("aria-label", "Active");
+    active.disabled = !can("trainees.manage");
     active.onchange = () => api("/api/trainees/" + t.id, { method: "PATCH", body: { active: active.checked } }).catch(e => alert(e.message));
     const csv = el("a", "CSV", "btn small"); csv.href = "/api/reports/sessions.csv?trainee_id=" + t.id;
-    row(tb, [t.name, t.group, u ? u.username : "-", active, button("Summary", () => summary(t)), csv]);
+    row(tb, [t.name, t.group, deptSelect(t.department_id, can("trainees.manage"), v => api("/api/trainees/" + t.id, { method: "PATCH", body: { department_id: v } })),
+      u ? u.username : (t.user_id ? "yes" : "-"), active, button("Summary", () => summary(t)), csv]);
   });
 }
 async function summary(t) {
@@ -109,7 +116,7 @@ async function summary(t) {
 }
 $("tForm").onsubmit = async e => {
   e.preventDefault(); $("terr").textContent = "";
-  try { await api("/api/trainees", { method: "POST", body: { name: $("tn").value.trim(), group: $("tg").value.trim() } }); $("tn").value = ""; loadTrainees(); }
+  try { await api("/api/trainees", { method: "POST", body: { name: $("tn").value.trim(), group: $("tg").value.trim(), department_id: deptValue("td") } }); $("tn").value = ""; loadTrainees(); }
   catch (err) { fail("terr", err); }
 };
 
@@ -175,16 +182,18 @@ async function loadItems() {
   items = await api("/api/equipment");
   const tb = $("qtb"); tb.replaceChildren();
   items.forEach(i => {
-    const s = el("select"); s.setAttribute("aria-label", "Status");
+    const s = el("select"); s.setAttribute("aria-label", "Status"); s.disabled = !can("equipment.manage");
     Object.entries(STATUS).forEach(([k, v]) => s.appendChild(new Option(v, k))); s.value = i.status;
     s.onchange = () => api("/api/equipment/" + i.id, { method: "PATCH", body: { status: s.value } }).then(() => { i.status = s.value; if (curItem && curItem.id === i.id) openItem(i.id); });
-    row(tb, [i.label, $("qk").querySelector('option[value="' + i.kind + '"]')?.text || i.kind, s, i.location, button("Records", () => openItem(i.id))])
+    row(tb, [i.label, $("qk").querySelector('option[value="' + i.kind + '"]')?.text || i.kind, s, i.location,
+      deptSelect(i.department_id, can("equipment.manage"), v => api("/api/equipment/" + i.id, { method: "PATCH", body: { department_id: v } })),
+      button("Records", () => openItem(i.id))])
       .classList.toggle("sel", curItem && curItem.id === i.id);
   });
 }
 $("qForm").onsubmit = async e => {
   e.preventDefault(); $("qerr").textContent = "";
-  try { await api("/api/equipment", { method: "POST", body: { kind: $("qk").value, label: $("ql").value.trim(), location: $("qloc").value.trim() } }); $("ql").value = ""; loadItems(); }
+  try { await api("/api/equipment", { method: "POST", body: { kind: $("qk").value, label: $("ql").value.trim(), location: $("qloc").value.trim(), department_id: deptValue("qd") } }); $("ql").value = ""; loadItems(); }
   catch (err) { fail("qerr", err); }
 };
 function checklist(list) {
@@ -222,14 +231,24 @@ $("mForm").onsubmit = async e => {
 
 // ---- accounts -----------------------------------------------------------------------------------------
 async function loadAccounts() {
-  const [users, ts] = await Promise.all([api("/api/users"), api("/api/trainees")]);
+  const [users, ts, roles] = await Promise.all([api("/api/users"), can("trainees.read") ? api("/api/trainees") : [], can("roles.read") ? api("/api/roles") : []]);
   trainees = ts;
+  const keep = $("ur").value;
+  if (roles.length) { $("ur").replaceChildren(...roles.map(r => new Option(r.name, r.key))); $("ur").value = roles.some(r => r.key === keep) ? keep : "trainee"; }
   $("ut").replaceChildren(new Option("(no trainee record)", ""), ...ts.filter(t => !t.user_id).map(t => new Option(t.name, t.id)));
   const tb = $("utb"); tb.replaceChildren();
   users.forEach(u => {
     const active = el("input"); active.type = "checkbox"; active.checked = u.active; active.disabled = u.id === me.id; active.setAttribute("aria-label", "Active");
     active.onchange = () => api("/api/users/" + u.id, { method: "PATCH", body: { active: active.checked } }).catch(e => { alert(e.message); active.checked = !active.checked; });
-    row(tb, [u.username, u.display_name, u.role, active, button("Reset password", async () => {
+    let role = u.role;
+    if (roles.length && u.id !== me.id) {
+      role = el("select"); role.setAttribute("aria-label", "Role of " + u.username);
+      roles.forEach(r => role.appendChild(new Option(r.name, r.key))); role.value = u.role;
+      role.onchange = () => api("/api/users/" + u.id, { method: "PATCH", body: { role: role.value } })
+        .then(() => loadAccounts()).catch(e => { alert(e.message); role.value = u.role; });
+    }
+    row(tb, [u.username, u.display_name, role, deptSelect(u.department_id, true, v => api("/api/users/" + u.id, { method: "PATCH", body: { department_id: v } })),
+      active, button("Reset password", async () => {
       const p = prompt("New password for " + u.username + " (10+ characters):"); if (!p) return;
       try { await api("/api/users/" + u.id, { method: "PATCH", body: { password: p } }); alert("Password changed. That account has been logged out."); }
       catch (e) { alert(e.message); }
@@ -240,10 +259,150 @@ $("ur").onchange = () => { $("ut").disabled = $("ur").value !== "trainee"; if ($
 $("uForm").onsubmit = async e => {
   e.preventDefault(); $("uerr").textContent = "";
   const body = { username: $("uu").value.trim(), display_name: $("un").value.trim(), role: $("ur").value, password: $("up").value,
-    trainee_id: $("ut").value ? +$("ut").value : null };
+    trainee_id: $("ut").value ? +$("ut").value : null, department_id: deptValue("ud") };
   try { await api("/api/users", { method: "POST", body }); $("uForm").reset(); loadAccounts(); }
   catch (err) { fail("uerr", err); }
 };
 
+// ---- departments ----------------------------------------------------------------------------------------
+async function loadDepts() {
+  depts = await api("/api/departments");
+  document.querySelectorAll("select.dept").forEach(s => {
+    const keep = s.value;
+    s.replaceChildren(new Option(s.id === "dp" ? "(top level)" : "(no department)", ""),
+      ...depts.filter(d => d.active).map(d => new Option(d.name + " (" + d.code + ")", d.id)));
+    s.value = keep;
+  });
+}
+const deptValue = id => (can("departments.read") && $(id).value ? +$(id).value : null);
+// A department picker for a table row; changes are saved at once (or plain text when it cannot be changed)
+function deptSelect(value, editable, save) {
+  if (!can("departments.read")) return "-";
+  if (!editable) return deptName(value);
+  const s = el("select"); s.setAttribute("aria-label", "Department");
+  s.append(new Option("(none)", ""), ...depts.map(d => new Option(d.name, d.id))); s.value = value ?? "";
+  s.onchange = () => save(s.value ? +s.value : null).catch(e => { alert(e.message); s.value = value ?? ""; });
+  return s;
+}
+async function loadOrg() {
+  await loadDepts();
+  const tb = $("dtb"), manage = can("departments.manage"); tb.replaceChildren();
+  depts.forEach(d => {
+    const active = el("input"); active.type = "checkbox"; active.checked = d.active; active.disabled = !manage; active.setAttribute("aria-label", "Active");
+    active.onchange = () => api("/api/departments/" + d.id, { method: "PATCH", body: { active: active.checked } }).then(loadOrg).catch(e => { alert(e.message); loadOrg(); });
+    let parent = deptName(d.parent_id);
+    if (manage) {
+      parent = el("select"); parent.setAttribute("aria-label", "Part of");
+      parent.append(new Option("(top level)", ""), ...depts.filter(x => x.id !== d.id).map(x => new Option(x.name, x.id))); parent.value = d.parent_id ?? "";
+      parent.onchange = () => api("/api/departments/" + d.id, { method: "PATCH", body: { parent_id: parent.value ? +parent.value : null } }).then(loadOrg).catch(e => { alert(e.message); loadOrg(); });
+    }
+    row(tb, [d.name, d.code, parent, active, manage ? button("Rename", async () => {
+      const n = prompt("New name for " + d.name + ":", d.name); if (!n || n === d.name) return;
+      try { await api("/api/departments/" + d.id, { method: "PATCH", body: { name: n.trim() } }); loadOrg(); } catch (e) { alert(e.message); }
+    }, "small ghost") : ""]);
+  });
+  if (!depts.length) { const tr = row(tb, ["No departments yet."]); tr.firstChild.colSpan = 5; }
+  if (can("roles.read")) await loadRoles();
+}
+$("dForm").onsubmit = async e => {
+  e.preventDefault(); $("derr").textContent = "";
+  try { await api("/api/departments", { method: "POST", body: { name: $("dn").value.trim(), code: $("dc").value.trim(), parent_id: $("dp").value ? +$("dp").value : null } }); $("dForm").reset(); loadOrg(); }
+  catch (err) { fail("derr", err); }
+};
+
+// ---- roles ----------------------------------------------------------------------------------------------
+let perms = [], editingRole = null;
+async function loadRoles() {
+  const [roles, ps] = await Promise.all([api("/api/roles"), api("/api/permissions")]); perms = ps;
+  const tb = $("rtb"); tb.replaceChildren();
+  roles.forEach(r => {
+    const list = r.permissions.map(g => g.permission + (g.scope === "department" ? " (own department)" : "")).join(", ") || "(none)";
+    const name = el("span"); name.append(el("b", r.name), " " + r.key + (r.builtin ? " - built-in" : ""), el("br"), el("span", r.description, "muted"));
+    const acts = el("span");
+    if (!r.builtin && can("roles.manage")) acts.append(button("Edit", () => editRole(r), "small ghost"), " ", button("Delete", async () => {
+      if (!confirm("Delete role " + r.name + "?")) return;
+      try { await api("/api/roles/" + r.key, { method: "DELETE" }); loadRoles(); } catch (e) { alert(e.message); }
+    }, "small ghost"));
+    row(tb, [name, r.users, list, acts]);
+  });
+  if (!editingRole) permBoxes({});
+}
+function permBoxes(selected) {
+  $("rPerms").replaceChildren(...perms.map(p => {
+    const l = el("label"), c = el("input"); c.type = "checkbox"; c.value = p.permission; c.checked = p.permission in selected;
+    l.append(c, " " + p.permission, el("span", " - " + p.description, "muted"));
+    if (p.scopable) {
+      const s = el("select"); s.setAttribute("aria-label", "Scope of " + p.permission);
+      s.append(new Option("all records", "all"), new Option("own department only", "department")); s.value = selected[p.permission] || "all"; l.append(" ", s);
+    }
+    return l;
+  }));
+}
+function editRole(r) {
+  editingRole = r.key; $("rfTitle").textContent = "Edit role " + r.name; $("rk").value = r.key; $("rk").disabled = true;
+  $("rn").value = r.name; $("rdsc").value = r.description; $("rCancel").hidden = false;
+  permBoxes(Object.fromEntries(r.permissions.map(g => [g.permission, g.scope])));
+}
+$("rCancel").onclick = () => { editingRole = null; $("rForm").reset(); $("rk").disabled = false; $("rfTitle").textContent = "New custom role"; $("rCancel").hidden = true; permBoxes({}); };
+$("rForm").onsubmit = async e => {
+  e.preventDefault(); $("rerr").textContent = "";
+  const permissions = [...$("rPerms").querySelectorAll("label")].filter(l => l.querySelector("input").checked)
+    .map(l => ({ permission: l.querySelector("input").value, scope: l.querySelector("select")?.value || "all" }));
+  const body = { name: $("rn").value.trim(), description: $("rdsc").value.trim(), permissions };
+  try {
+    if (editingRole) await api("/api/roles/" + editingRole, { method: "PATCH", body });
+    else await api("/api/roles", { method: "POST", body: { key: $("rk").value.trim(), ...body } });
+    $("rCancel").onclick(); loadRoles();
+  } catch (err) { fail("rerr", err); }
+};
+
+// ---- catalogue --------------------------------------------------------------------------------------------
+let catalogue = [], curEntry = null;
+async function loadCatalogue() {
+  const q = new URLSearchParams();
+  if ($("ck").value) q.set("kind", $("ck").value);
+  if ($("cs").value) q.set("status", $("cs").value);
+  if ($("cq").value.trim()) q.set("q", $("cq").value.trim());
+  catalogue = await api("/api/catalogue?" + q);
+  const n = s => catalogue.filter(c => c.status === s).length;
+  $("cCounts").replaceChildren(...["available", "partial", "not_built"].map(s => { const c = el("div", null, "card"); c.append(CSTATUS[s] + ": ", el("b", String(n(s)))); return c; }));
+  const tb = $("ctb"); tb.replaceChildren();
+  catalogue.forEach(c => {
+    const st = el("span", CSTATUS[c.status] || c.status, "st-" + c.status);
+    row(tb, [c.code, c.title, c.category, c.environment || "-", st, [c.notes, c.description].filter(Boolean).join(" ") || "-",
+      can("catalogue.manage") ? button("Edit", () => editEntry(c), "small ghost") : ""]);
+  });
+  if (!catalogue.length) { const tr = row(tb, ["Nothing matches."]); tr.firstChild.colSpan = 7; }
+}
+$("ck").onchange = loadCatalogue; $("cs").onchange = loadCatalogue; $("cq").oninput = loadCatalogue;
+function editEntry(c) {
+  curEntry = c; $("cdTitle").textContent = c.code + " " + c.title; $("cdStatus").value = c.status;
+  $("cdDesc").value = c.description; $("cdNotes").value = c.notes; $("cdErr").textContent = ""; $("cDlg").showModal();
+}
+$("cdSave").onclick = async e => {
+  e.preventDefault();
+  try { await api("/api/catalogue/" + curEntry.id, { method: "PATCH", body: { status: $("cdStatus").value, description: $("cdDesc").value, notes: $("cdNotes").value } }); $("cDlg").close(); loadCatalogue(); }
+  catch (err) { fail("cdErr", err); }
+};
+
+// ---- audit log ----------------------------------------------------------------------------------------------
+let auditLast = null;
+const brief = o => o ? Object.entries(o).map(([k, v]) => k + "=" + (typeof v === "object" && v !== null ? JSON.stringify(v) : v)).join(", ") : "";
+async function loadAudit(more) {
+  const q = new URLSearchParams({ limit: 100 });
+  if ($("aa").value) q.set("action", $("aa").value);
+  if (more && auditLast) q.set("before_id", auditLast);
+  const a = await api("/api/audit?" + q), tb = $("atb");
+  if (!more) tb.replaceChildren();
+  a.forEach(x => {
+    const ch = x.before || x.after ? (x.before ? brief(x.before) + "  ->  " : "") + brief(x.after) : "";
+    row(tb, [when(x.at), x.actor_name || (x.actor_id ? "#" + x.actor_id : "trainer / server"), x.action, x.summary, ch, x.ip]);
+  });
+  if (a.length) auditLast = a[a.length - 1].id;
+  $("aMore").hidden = a.length < 100;
+  if (!more && !a.length) row(tb, ["", "", "", "No entries.", "", ""]);
+}
+$("aa").onchange = () => loadAudit(false); $("aRefresh").onclick = () => loadAudit(false); $("aMore").onclick = () => loadAudit(true);
+
 // ---- start --------------------------------------------------------------------------------------------
-api("/api/auth/me").then(u => { me = u; start(); }).catch(() => showLogin());
+start().catch(() => showLogin());

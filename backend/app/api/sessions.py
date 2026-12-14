@@ -8,6 +8,8 @@ from app.database.session import get_db
 from app.models.platform import User
 from app.models.session import TrainingSession
 from app.schemas.session import SessionIn, SessionOut
+from app.services import audit
+from app.services.permissions import access
 
 router = APIRouter(prefix="/api")
 
@@ -34,6 +36,11 @@ async def create_session(payload: SessionIn, db: AsyncSession = Depends(get_db))
         exercise_id=exercise.id if exercise else None,
     )
     db.add(row)
+    await db.flush()
+    audit.record(db, "session.recorded", entity="session", entity_id=row.id, source="trainer",
+                 after={"soldier": row.soldier, "mode": row.mode, "score": row.score, "trainee_id": row.trainee_id,
+                        "exercise_id": row.exercise_id},
+                 summary=f"Result recorded for {row.soldier}: {row.mode}, score {row.score}")
     await db.commit()
     await db.refresh(row)
     return row
@@ -49,13 +56,18 @@ async def list_sessions(
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Instructors see every result; a trainee sees only their own."""
+    """With results.read_all: every result in the caller's scope. Otherwise only the caller's own."""
+    from app.api.platform import scoped_trainee_ids
+
     q = select(TrainingSession).order_by(TrainingSession.created_at.desc()).limit(limit)
-    if user.role != "instructor":
+    a = await access(db, user, "results.read_all")
+    if a is None:
         t = await own_trainee(user, db)
         if not t:
             return []
         q = q.where(TrainingSession.trainee_id == t.id)
+    elif (ids := await scoped_trainee_ids(db, a)) is not None:
+        q = q.where(TrainingSession.trainee_id.in_(ids))
     if soldier:
         q = q.where(TrainingSession.soldier.ilike(f"%{soldier}%"))
     if mode:
@@ -83,9 +95,14 @@ async def leaderboard(
 
 @router.get("/soldiers/{name}/summary")
 async def soldier_summary(name: str, user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
-    if user.role != "instructor":
-        t = await own_trainee(user, db)
-        if not t or t.name.lower() != name.lower():
+    a = await access(db, user, "results.read_all")
+    if a is None or a.depts is not None:
+        from app.api.platform import trainee_by_name
+
+        own = await own_trainee(user, db)
+        t = await trainee_by_name(db, name)
+        mine = own is not None and own.name.lower() == name.lower()
+        if not mine and not (a is not None and t is not None and a.allows(t.department_id)):
             raise HTTPException(403, "You can only see your own results.")
     q = select(
         func.count(TrainingSession.id),

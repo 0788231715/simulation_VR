@@ -1,7 +1,7 @@
 # TacSim
 
 Browser-based 3D training simulator with a FastAPI backend that stores and grades
-training sessions, and an instructor dashboard.
+training sessions, and a dashboard for instructors and administrators.
 
 > Status: prototype. Grading thresholds (`backend/app/assessment/grader.py`) and most
 > equipment procedures are placeholders and are marked as such in the code. Do not use
@@ -14,7 +14,7 @@ training sessions, and an instructor dashboard.
 | `frontend/src/` | 3D client source: ES modules (three.js r187, WebXR), built with Vite into `frontend/dist/`, which is served at `/` |
 | `frontend/legacy/` | The original single-file client (three.js r128), kept unchanged for comparison |
 | `frontend/tests/smoke.mjs` | Browser smoke test that drives the UI like a user |
-| `dashboard/` | Instructor dashboard. Served at `/dashboard/` |
+| `dashboard/` | Dashboard (instructors, administrators and other roles; tabs follow permissions). Served at `/dashboard/` |
 | `backend/app/` | FastAPI app: `api/` endpoints, `models/` tables, `schemas/` validation, `assessment/` grading, `database/` engine |
 | `controllers/` | Input mapping notes (keyboard, gamepad, VR) |
 | `sensors/simulator/` | Script that posts demo sessions to a running server |
@@ -55,19 +55,35 @@ cd backend
 At start-up the server brings the database schema up to date (Alembic migrations in `backend/migrations/`).
 Existing results are kept, and the database file is first copied to `tacsim.db.bak-<UTC time>` whenever a migration is pending.
 
-### Instructor accounts
+### Accounts, roles and departments
 
-Create the first instructor account on the server machine (the password is asked for twice and not shown):
+Create the first administrator (or instructor) on the server machine (the password is asked for twice and not shown):
 
 ```powershell
 cd backend
-.venv\Scripts\python -m app.cli create-user <username> --role instructor --name "Display name"
+.venv\Scripts\python -m app.cli create-user <username> --role admin --name "Display name"
 ```
 
-Further accounts (instructors and trainees) are made in the dashboard under **Accounts**. Passwords need at
-least 10 characters.
+Further accounts are made in the dashboard under **Accounts**. Passwords need at least 10 characters.
 
-### Instructor dashboard
+Each account has one role; a role is a set of permissions. Built-in roles (they cannot be edited):
+
+| Role | Can |
+|---|---|
+| `admin` | Everything, including departments, roles, the catalogue and the audit log |
+| `instructor` | Results, trainees, exercises, equipment records and accounts (exactly what instructors could do before roles existed), and read the catalogue, departments and roles |
+| `trainee` | Their own results, and read the catalogue |
+| `auditor` | Read-only: audit log, events, results, trainees, equipment, departments, roles |
+| `logistics_officer` | Equipment records; read the catalogue and departments |
+| `engineer`, `medical_officer` | Read the catalogue and departments (their own modules come in later phases) |
+
+An administrator can make custom roles. Some permissions (results, trainees, equipment) can be limited to the
+account's own department and the departments below it. Nobody can give an account more rights than their own,
+change an account that has more rights than their own, or change their own role. Use fictional names for departments.
+
+### Dashboard
+
+Tabs appear according to the account's permissions.
 
 - **Results:** every saved result, filtered by name, mode or exercise; CSV download.
 - **Trainees:** the trainee list (name as typed in the trainer, group). A result is linked to a trainee
@@ -80,9 +96,17 @@ least 10 characters.
 - **Equipment:** inventory of inert training models and aids, status, inspections (a checklist the unit
   edits to match its own inspection orders; the starting items are generic record-keeping prompts) and
   maintenance records.
-- **Accounts:** create accounts, link a trainee account to its trainee record, deactivate, reset passwords.
+- **Accounts:** create accounts, link a trainee account to its trainee record, set role and department,
+  deactivate, reset passwords. Changing an account's role logs it out.
+- **Catalogue:** the operations and training categories from the master specification
+  ([docs/MASTER_SPECIFICATION.md](docs/MASTER_SPECIFICATION.md)), each with what exists today (available, partly
+  built, not built) and the evidence. An administrator can edit descriptions, notes and status; marking an entry
+  available or partly built needs evidence in the notes.
+- **Departments & roles:** the department tree and the roles with their permissions; administrators add and edit them.
+- **Audit log:** every change, with who, when, from where, and the values before and after (passwords are never
+  recorded). Filter by kind of action. The log cannot be edited or deleted, also not directly in the database.
 
-A trainee account sees only **My results** (their own linked results and CSV).
+A trainee account sees **My results** (their own linked results and CSV) and the **Catalogue**.
 
 Opening `frontend/dist/index.html` directly as a file also works; scores are then kept in the browser only.
 
@@ -116,7 +140,17 @@ Opened from disk, the simple figures are used instead.
   The choice is saved on this device. Resolution also drops automatically (down to 65%) when the frame rate falls below about 30 fps.
 - **Performance**: shows frames per second, frame time, draw calls and triangles.
 
-Measured on the development laptop (Intel HD Graphics 620): village environment, Low tier, 38–58 fps at 1280×720 and about 42 fps at 1920×1080 in the heaviest view (at 73% resolution).
+Performance baseline (Phase 0, 2026-12-14) on the development laptop (Intel HD Graphics 620, i5-7300U, 8 GB RAM),
+Low tier, village, resolution held at 100%, frame rate uncapped; full results and limitations in
+[docs/perf/README.md](docs/perf/README.md):
+
+- **1280×720 (official baseline):** median frame time 12.9–16.0 ms (63–78 fps) in the 3D scenes and 4.1 ms in the
+  equipment viewer, all within the 20 ms budget. **Over the draw-call budget** (250 including the shadow pass) in the
+  armoury (485), FIBUA (415) and both ranges (275). Triangles at most 427k (budget 500k). Start-up 9.8 s
+  (**over** the 8 s budget).
+- **1920×1080 (indicative only, not a complete baseline):** 24.8–41.4 ms median (24–40 fps) in every 3D scene,
+  **over** the 20 ms budget; the equipment viewer 5.4–5.8 ms. In normal use the trainer lowers resolution
+  automatically when the frame rate drops, which these measurements turn off.
 
 Opened from disk (file://), browsers block photo textures and model files, so the village uses plain colours and FIBUA uses
 the simple figures. Run through the server for the full look.
@@ -138,6 +172,7 @@ From the project root:
 
 ```powershell
 backend\.venv\Scripts\python -m pytest tests
+cd frontend; npm run test:sim      # simulation core: same seed same state, frame-rate independence, save and load
 ```
 
 Browser smoke test (needs Google Chrome; with the server running on port 8000):
@@ -166,7 +201,8 @@ and records the power source and power plan, and marks the result *not comparabl
 A baseline (`BASELINE=1`) measures 1280×720 and 1920×1080, three fresh page loads each, with the 60 fps vsync limit
 off (so the numbers show the real headroom) and the resolution held at 100% (the automatic drop to 65% would otherwise
 hide a slower scene). Weather, time of day and the page's random numbers are fixed, so every run sees the same scene.
-Results, with the machine state, go to `docs/perf/baseline-<date>-<tier>.json`. The single options
+Results, with the machine state, go to `docs/perf/baseline-<date>-<tier>.json`; a run that does not get three valid
+runs at every size is written as `….incomplete.json` instead. The single options
 (`SIZES`, `RUNS`, `UNCAPPED`, `PIN_RES`, `OUT`, `SEED`) are listed at the top of `frontend/tests/perf.mjs`.
 
 Dashboard browser test: it adds trainees, an exercise and equipment, so run the server on a throwaway
@@ -180,6 +216,13 @@ $env:TACSIM_DATABASE_URL="sqlite+aiosqlite:///C:/temp/e2e.db"
 # second window:
 cd frontend
 $env:BASE="http://localhost:8000/"; $env:INST_USER="e2e_inst"; $env:INST_PASS="<password>"; node tests/dashboard.mjs
+```
+
+Catalogue, departments and roles, audit log and permission-based tabs (same throwaway server; also needs an
+administrator made with `create-user <name> --role admin`; `SHOTS=<folder>` saves screenshots):
+
+```powershell
+$env:ADMIN_USER="e2e_admin"; $env:ADMIN_PASS="<password>"; node tests/foundation.mjs
 ```
 
 ## Configuration
@@ -205,14 +248,23 @@ Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committe
 | GET | `/api/soldiers/{name}/summary` | Session count, average accuracy, best score (login) |
 | GET | `/api/exercises/active?soldier=` | The open exercise assigned to this trainee name, or `null` (public: used by the trainer) |
 | POST | `/api/auth/login`, `/api/auth/logout` | Log in (sets an HttpOnly cookie) and out |
-| GET | `/api/auth/me` | The logged-in account |
+| GET | `/api/auth/me` | The logged-in account, with its permissions (`{"permission": "all" or "department"}`) |
 | POST | `/api/auth/password` | Change own password (logs out other devices) |
-| GET, POST, PATCH | `/api/users`, `/api/trainees`, `/api/exercises`, `/api/equipment` | Instructor only |
-| POST, DELETE | `/api/exercises/{id}/assign[/{trainee_id}]` | Assign or remove trainees (instructor) |
-| GET | `/api/exercises/{id}/participation` | Assigned trainees and their progress (instructor) |
-| GET, POST | `/api/equipment/{id}/inspections`, `/api/equipment/{id}/maintenance` | Equipment records (instructor) |
-| GET | `/api/trainees/{id}/summary` | Results by mode (instructor, or the trainee themself) |
-| GET | `/api/reports/sessions.csv?trainee_id&exercise_id&mode` | CSV report (a trainee gets only their own) |
+| GET, POST, PATCH | `/api/users` | Accounts (`users.manage`) |
+| GET, POST, PATCH | `/api/trainees` | Trainee records (`trainees.read` / `trainees.manage`, may be department-limited) |
+| GET, POST, PATCH | `/api/exercises` | Exercises (`exercises.manage`) |
+| GET, POST, PATCH | `/api/equipment` | Equipment records (`equipment.read` / `equipment.manage`, may be department-limited) |
+| POST, DELETE | `/api/exercises/{id}/assign[/{trainee_id}]` | Assign or remove trainees (`exercises.manage`) |
+| GET | `/api/exercises/{id}/participation` | Assigned trainees and their progress (`exercises.manage`) |
+| GET, POST | `/api/equipment/{id}/inspections`, `/api/equipment/{id}/maintenance` | Equipment records (`equipment.read` / `equipment.manage`) |
+| GET | `/api/trainees/{id}/summary` | Results by mode (`results.read_all`, or the trainee themself) |
+| GET | `/api/reports/sessions.csv?trainee_id&exercise_id&mode` | CSV report (without `results.read_all`: only your own) |
+| GET, POST, PATCH | `/api/departments` | Departments (`departments.read` / `departments.manage`); no cycles in the tree |
+| GET | `/api/permissions` | Every permission, with whether it can be department-limited (`roles.read`) |
+| GET, POST, PATCH, DELETE | `/api/roles[/{key}]` | Roles (`roles.read` / `roles.manage`); built-in roles cannot be changed |
+| GET | `/api/audit?action&entity&entity_id&actor_id&before_id&limit` | Audit log, newest first (`audit.read`) |
+| GET | `/api/events?since_id&type&limit` | Event log, oldest first after `since_id`, for live views (`events.read`) |
+| GET, PATCH | `/api/catalogue[/{id}]?kind&status&q` | Operations and training catalogue (`catalogue.read` / `catalogue.manage`) |
 
 Scripts may send the login token as `Authorization: Bearer <token>` instead of the cookie.
 
@@ -224,7 +276,12 @@ Timestamps are returned in UTC (ISO 8601 with `Z`).
 
 - Passwords are stored as scrypt hashes; login tokens are random and stored only as SHA-256 hashes; the login
   cookie is HttpOnly and SameSite=Strict. After 5 wrong passwords for a username, logins for it are refused
-  for 5 minutes. Deactivating an account or resetting its password ends its sessions.
+  for 5 minutes. Deactivating an account, resetting its password or changing its role ends its sessions.
+- Every change made through the API or the command line is written to an append-only audit log (database
+  triggers refuse to edit or delete it), with the account, time, IP address and the values before and after.
+  Logins and failed logins are recorded too; a failed login names the account only if it exists (a mistyped
+  username may be a password). Password hashes and tokens are never recorded. The audit and event logs have no
+  retention limit yet, and posting results without a login adds to them.
 - CORS allows only the origins in `TACSIM_CORS_ORIGINS`.
 - Saving a result (`POST /api/sessions`), the leaderboard and the exercise lookup stay open without login,
   because the trainer has no login. Anyone who can reach the server can therefore post results under any
