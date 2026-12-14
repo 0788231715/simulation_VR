@@ -1,4 +1,5 @@
 """Test helpers: create accounts directly in the test database."""
+from contextlib import closing
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -13,7 +14,7 @@ def db_path() -> str:
 
 
 def make_user(username: str, role: str, password: str = PASSWORD) -> int:
-    with sqlite3.connect(db_path()) as db:
+    with closing(sqlite3.connect(db_path())) as db, db:
         row = db.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
         if row:
             return row[0]

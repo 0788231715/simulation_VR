@@ -9,6 +9,7 @@ import { gun } from "../equipment/models.js";
 import { groups, raycaster } from "../render/scene.js";
 import { task } from "../ui/panel.js";
 import { applyShadows } from "../render/environment.js";
+import { clearGroup } from "../render/dispose.js";
 
 const bench = groups.bench;
 const TABLE_TOP = .93;
@@ -17,7 +18,7 @@ let parts = [];
 const benchPos = m => (m.userData.out ? m.userData.away : m.userData.home);
 
 export function buildBench() {
-  bench.clear(); parts = [];
+  clearGroup(bench); parts = [];
   const wood = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: .9 });
   const table = new THREE.Mesh(new THREE.BoxGeometry(3.2, .06, 1.4), wood);
   table.position.set(0, .9, -1.25); bench.add(table);
@@ -75,9 +76,16 @@ export function partUnder(o, d) {
 }
 
 export function pick(o, d) {
+  const g = partUnder(o, d); if (g) choosePart(g);
+}
+
+// The bench parts in table order (for keyboard and gamepad selection)
+export const benchParts = () => parts;
+
+// Choosing a part, by mouse, VR controller, keyboard or gamepad: right part = next step, wrong part = mistake.
+export function choosePart(g) {
   const n = st.w.parts.length;
-  if (st.step >= n) return;
-  const g = partUnder(o, d); if (!g) return;
+  if (st.step >= n || !g) return;
   const i = g.userData.i;
   if (i === neededPart()) {
     g.userData.out = st.mode === "dis"; st.step++; st.msg = "Correct."; snd(500, .06, "triangle");

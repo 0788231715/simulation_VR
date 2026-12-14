@@ -1,4 +1,5 @@
 """API tests. They run against a temporary database (see conftest.py)."""
+from contextlib import closing
 from datetime import datetime
 
 import pytest
@@ -90,7 +91,7 @@ def test_legacy_rows_still_listed(client):
     import os
     import sqlite3
     path = os.environ["TACSIM_DATABASE_URL"].split(":///", 1)[1]
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("INSERT INTO training_sessions (soldier, weapon, mode, position, score, shots, hits,"
                    " accuracy, duration_s, rating, details, created_at) VALUES"
                    " ('Legacy','AK-47','test','',-50,10,20,200.0,0,'Marksman','{}','2026-10-07 09:00:00')")

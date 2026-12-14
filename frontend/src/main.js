@@ -8,6 +8,7 @@ import { fire, moveTargets } from "./modes/range.js";
 import { updateTest, refreshServerBoard, connectSharedBoard } from "./modes/test.js";
 import { updateBench, partUnder, neededPart } from "./modes/drills.js";
 import { viewer } from "./equipment/viewer.js";
+import { focus } from "./input/focus.js";
 import { fibua } from "./modes/fibua.js";
 import { setMode } from "./modes/router.js";
 import { TacAPI } from "./net/api.js";
@@ -83,6 +84,11 @@ $("sn").addEventListener("change", checkExercise);
 $("sn").addEventListener("blur", checkExercise);
 // Ambient sound may only start after a click; the safety-rules button is the first one.
 $("eqvBtn").onclick = e => { e.target.blur(); viewer.show(st.held); };
+// Narrow screens: the toolbar and settings fold away behind one button (see the max-width:640px CSS)
+$("uiToggle").onclick = e => { const open = $("ui").classList.toggle("open"); e.target.setAttribute("aria-expanded", open); e.target.textContent = open ? "Hide controls" : "Controls"; };
+document.querySelectorAll("#ui [data-a]").forEach(b => b.addEventListener("click", () => {
+  if (innerWidth <= 640) { $("ui").classList.remove("open"); $("uiToggle").setAttribute("aria-expanded", false); $("uiToggle").textContent = "Controls"; }
+}));
 $("ok").addEventListener("click", () => { if ($("amb").checked) startAmbience(); });
 const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor(h % 1 * 60)).padStart(2, "0");
 let clockT = 0;
@@ -91,9 +97,9 @@ renderer.setAnimationLoop(now => {
   timer.update(now);
   const raw = timer.getDelta(), dt = Math.min(raw, .1), t = timer.getElapsed(), vp = renderer.xr.isPresenting;
   if (vp !== st.wasVR) { st.wasVR = vp; attach(); menu.visible = vp; }
-  if (viewer.open && !vp) { viewer.render(dt); return; }   // the trainer is paused while the equipment viewer is open
-
   const gp = readGamepad();
+  if (viewer.open && !vp) { viewer.input(keys, gp, dt); viewer.render(dt); return; }   // the trainer is paused while the equipment viewer is open
+
   if (!vp) {
     gamepadAim(gp, dt);
     keyboardAim(dt);
@@ -117,6 +123,7 @@ renderer.setAnimationLoop(now => {
   if ((keys.Space || gp.B(7) || mouse.firing) && groups.range.visible && st.acked) { cam.getWorldPosition(v1); cam.getWorldDirection(v2); fire(v1, v2); }
   if (st.mode === "move" || st.mode === "test") moveTargets(t);
   updateBench(dt, t, $("hint").checked);
+  focus.update(t);
   updateEnvironment(dt, t);
   cam.getWorldPosition(eye); updateVillagers(dt, eye);
   wind.value = t; wind.strength.value = weather.wind;
@@ -127,7 +134,7 @@ renderer.setAnimationLoop(now => {
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
+window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
 
 connectSharedBoard();
 refreshServerBoard();

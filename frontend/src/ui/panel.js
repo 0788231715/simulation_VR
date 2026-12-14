@@ -23,7 +23,7 @@ export function task() {
   t.style.display = "block";
   if (st.mode === "arm") {
     h = st.held ? "<b>Holding: " + w.name + "</b><br>Choose a firing position and a mode, or return the weapon."
-      : "<b>Armoury</b><br>Click a weapon on the rack, or press its number (1 to 5), to take it. VR: aim and pull the trigger.";
+      : "<b>Armoury</b><br>Click a weapon on the rack, or press its number (1 to 5), to take it. Without a mouse: Q / E (gamepad LB / RB) move the marker, Enter (A) takes. VR: aim and pull the trigger.";
   } else if (st.mode === "fibua") {
     h = "<b>FIBUA: clear the town</b><br>" + (st.res || "WASD move, mouse or arrows aim, Space or left mouse button fire. Cross open streets quickly and use buildings and walls as cover. Lower positions are harder to hit. Enemies (armed, red tops) pop up, change position and fire only when they have a clear line to you. Do not shoot civilians (unarmed, everyday clothes; blue in the simple-figure view): two civilian casualties fail the mission. Two buildings have rooms: clear them from the doorways. Your two teammates (olive green) follow you and shoot visible enemies; press F to make them hold or follow. VR: thumbstick moves.");
   } else if (st.mode === "test") {
@@ -34,7 +34,8 @@ export function task() {
     else {
       const p = w.parts[st.mode === "dis" ? st.step : n - 1 - st.step];
       h += "<b>" + (st.mode === "dis" ? "Disassemble" : "Assemble") + " " + w.name + ": step " + (st.step + 1) + " of " + n +
-        '</b><br><span class="sw" style="background:#' + p[1].toString(16).padStart(6, "0") + '"></span><b>' + p[0] + "</b>: " + p[2];
+        '</b><br><span class="sw" style="background:#' + p[1].toString(16).padStart(6, "0") + '"></span><b>' + p[0] + "</b>: " + p[2] +
+        '<br><span class="keys">Click the part. Without a mouse: Q / E (gamepad LB / RB) move the marker, Enter (A) chooses.</span>';
     }
   }
   t.innerHTML = h + (st.mode !== "test" && st.msg ? "<div>" + st.msg + "</div>" : "");

@@ -10,7 +10,7 @@ from app.api.auth import router as auth_router
 from app.api.platform import router as platform_router
 from app.api.sessions import router
 from app.config import settings
-from app.database.session import init_db
+from app.database.session import engine, init_db
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 async def lifespan(app: FastAPI):
     await init_db()
     yield
+    await engine.dispose()   # close pooled database connections on shutdown
 
 
 app = FastAPI(title="TacSim", lifespan=lifespan)

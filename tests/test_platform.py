@@ -1,4 +1,5 @@
 """Phase 6: migrations, login, permissions, trainees, exercises, equipment records, reports."""
+from contextlib import closing
 import csv
 import io
 import shutil
@@ -33,7 +34,7 @@ def login(username, password=PASSWORD):
 def test_legacy_database_is_kept_and_backed_up():
     d = Path(tempfile.mkdtemp(prefix="tacsim-mig-"))
     f = d / "old.db"
-    with sqlite3.connect(f) as db:   # the schema the app created before Alembic (create_all)
+    with closing(sqlite3.connect(f)) as db, db:   # the schema the app created before Alembic (create_all)
         db.execute("CREATE TABLE training_sessions (id INTEGER PRIMARY KEY, soldier VARCHAR(40) NOT NULL, weapon VARCHAR(40) NOT NULL,"
                    " mode VARCHAR(20) NOT NULL, position VARCHAR(20) NOT NULL, score INTEGER NOT NULL, shots INTEGER NOT NULL,"
                    " hits INTEGER NOT NULL, accuracy FLOAT NOT NULL, duration_s INTEGER NOT NULL, rating VARCHAR(30) NOT NULL,"
@@ -41,9 +42,9 @@ def test_legacy_database_is_kept_and_backed_up():
         db.execute("INSERT INTO training_sessions VALUES (1,'Old','AK-47','test','',50,10,5,50.0,30,'Fail','{}','2026-10-01 08:00:00')")
     r = upgrade("sqlite+aiosqlite:///" + f.as_posix())
     assert r["legacy"] and r["from"] == "0001" and r["to"] == "0002" and r["backup"]
-    with sqlite3.connect(r["backup"]) as db:
+    with closing(sqlite3.connect(r["backup"])) as db, db:
         assert db.execute("SELECT count(*) FROM training_sessions").fetchone() == (1,)
-    with sqlite3.connect(f) as db:
+    with closing(sqlite3.connect(f)) as db, db:
         assert db.execute("SELECT soldier, score, trainee_id FROM training_sessions").fetchall() == [("Old", 50, None)]
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0002",)
     assert upgrade("sqlite+aiosqlite:///" + f.as_posix())["backup"] is None   # nothing pending: no new backup
@@ -205,3 +206,21 @@ def test_csv_report_is_safe_for_spreadsheets(inst):
     rows = list(csv.reader(io.StringIO(text)))
     bad = [r for r in rows if r[1].endswith("HYPERLINK(1)")][0]
     assert bad[1] == "'=HYPERLINK(1)" and bad[2] == "'@SUM(A1)" and bad[5] == "-5"   # formulas neutralised, numbers kept
+
+
+# ---- persistence -----------------------------------------------------------------------------------------
+def test_data_survives_server_restart():
+    import asyncio
+
+    from app.database.session import engine
+    make_user("restart_inst", "instructor")
+    with TestClient(app) as c:
+        c.post("/api/auth/login", json={"username": "restart_inst", "password": PASSWORD})
+        t = c.post("/api/trainees", json={"name": "Restart Trainee"}).json()
+        c.post("/api/sessions", json={"soldier": "Restart Trainee", "weapon": "AK-47", "mode": "test", "score": 42})
+    asyncio.run(engine.dispose())   # drop every pooled connection, as a stopped server would
+    with TestClient(app) as c:      # start-up runs the migrations again: nothing pending, nothing lost
+        c.post("/api/auth/login", json={"username": "restart_inst", "password": PASSWORD})
+        rows = c.get("/api/sessions", params={"trainee_id": t["id"]}).json()
+        assert [r["score"] for r in rows] == [42]
+        assert any(x["name"] == "Restart Trainee" for x in c.get("/api/trainees").json())

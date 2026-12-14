@@ -27,6 +27,8 @@ const rows = sel => page.locator(sel + " tr").allInnerTexts();   // table body r
 try {
   await page.goto(dash); await wait(500);
   check("login screen shown when logged out", await page.locator("#login").isVisible());
+  check("tabs and account buttons hidden when logged out",
+    !(await page.locator("#tabs").isVisible()) && !(await page.locator("#outBtn").isVisible()) && !(await page.locator("#pwBtn").isVisible()));
   await page.fill("#lu", USER); await page.fill("#lp", "wrong password!");
   await page.click("#loginForm button"); await wait(400);
   check("wrong password refused", /Wrong username or password/.test(await page.innerText("#lerr")));
@@ -105,7 +107,7 @@ try {
 
   // trainee view: own results only
   await page.click("#outBtn"); await wait(400);
-  check("logged out", await page.locator("#login").isVisible());
+  check("logged out", await page.locator("#login").isVisible() && !(await page.locator("#tabs").isVisible()) && !(await page.locator("#results").isVisible()));
   await page.fill("#lu", traineeUser); await page.fill("#lp", traineePass); await page.click("#loginForm button"); await wait(800);
   const tabs = await page.locator("nav button:visible").allInnerTexts();
   check("trainee sees only My results", tabs.join() === "My results", tabs.join());
@@ -113,6 +115,9 @@ try {
   check("trainee sees only their own results", mine.length === 1 && mine[0].includes(trainee), mine.length + " rows");
   const forbidden = await page.evaluate(() => fetch("/api/trainees").then(r => r.status));
   check("trainee cannot read the trainee list", forbidden === 403);
+  // phone size: nothing runs off the page sideways
+  await page.setViewportSize({ width: 390, height: 844 }); await wait(300);
+  check("phone size: page does not scroll sideways", (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 } catch (e) {
   check("no exception", false, e.message);
 }

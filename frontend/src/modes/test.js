@@ -12,7 +12,11 @@ let sharedDb = null, shared = [], server = [];
 
 export function refreshServerBoard() { TacAPI.leaderboard().then(a => { server = a; if (st.mode === "test") task(); }); }
 
-const loadLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch (e) { return []; } };
+// Scores kept on this device. Anything that is not a list of score objects (damaged or edited storage) is ignored.
+const loadLocal = () => {
+  try { const a = JSON.parse(localStorage.getItem(LOCAL_KEY)); return Array.isArray(a) ? a.filter(r => r && typeof r === "object") : []; }
+  catch (e) { return []; }
+};
 
 function saveScore(r) {
   TacAPI.save({ soldier: r.n, weapon: r.w, mode: "test", position: r.p, score: r.s, shots: r.sh || 0, hits: r.hi || 0, duration_s: 30 }).then(refreshServerBoard);

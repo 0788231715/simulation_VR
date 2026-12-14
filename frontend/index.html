@@ -21,6 +21,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 input[type=text]{width:120px}
 #task{display:none;margin-top:8px;padding:10px}
 .warn{color:var(--warn);margin-bottom:6px}
+.keys{font-size:12px;opacity:.75}
 .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px}
 table{border-collapse:collapse;margin-top:6px} td,th{padding:2px 10px 2px 0;text-align:left;font-weight:normal}
 #hud{position:fixed;z-index:2;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:8px 10px}
@@ -43,11 +44,25 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
 #view{margin-top:6px;font-size:13px}#exrow{margin-top:6px;font-size:13px;background:rgba(40,70,30,.85);border:1px solid #6f9b4f;border-radius:4px;padding:4px 8px;display:block}#exrow[hidden]{display:none}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#clock{opacity:.8}
 #fps{position:fixed;z-index:2;right:10px;top:10px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:12px ui-monospace,Consolas,monospace}
 #loading{position:fixed;z-index:4;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}#loadtrack{margin-top:8px;width:260px;height:6px;background:var(--line);border-radius:3px}#loadbar{height:100%;width:0;background:var(--acc);border-radius:3px}
+/* phones and narrow windows: toolbar folds away, viewer panel at the bottom with the model above it */
+#uiToggle{display:none}
+@media (max-width:640px){
+  #ui{padding:6px} #uiToggle{display:inline-block;background:var(--panel);margin-bottom:6px}
+  #ui:not(.open)>.row:not(#exrow){display:none}
+  button,select,input[type=text]{padding:5px 8px}
+  #task{font-size:13px;max-height:32vh;overflow:auto}
+  #eqvPanel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:min(48vh,420px)}
+  #eqvHelp{top:8px;bottom:auto;left:8px;right:8px;font-size:11px}
+  #eqvHelp .kb{display:none}
+}
+#eqvHelp .touch{display:none}
+@media (max-width:640px){#eqvHelp .touch{display:inline}}
 #fl{position:fixed;inset:0;z-index:1;pointer-events:none;background:#c00;opacity:0}#mm{position:fixed;z-index:2;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:none;border:1px solid var(--line);border-radius:6px}
 </style>
 </head>
 <body>
 <div id="ui">
+  <button id="uiToggle" aria-expanded="false" aria-controls="ui">Controls</button>
   <div class="row">
     <button data-a="arm">Armoury</button><button data-a="stand">Standing targets</button><button data-a="move">Moving targets</button>
     <button data-a="dis">Disassemble</button><button data-a="asm">Assemble</button><button data-a="test">Test</button><button data-a="fibua">FIBUA</button>
@@ -55,7 +70,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
     <select id="pos" aria-label="Firing position"><option value="standing">Standing</option><option value="kneeling">Kneeling</option><option value="sitting">Sitting</option><option value="prone">Prone</option></select>
     <input type="text" id="sn" placeholder="Soldier name" maxlength="20" aria-label="Soldier name">
     <label><input type="checkbox" id="hint" checked> Hint</label>
-    <button id="saf">Safety rules</button><button id="eqvBtn">Equipment viewer</button><button id="vr">Enter VR</button>
+    <button id="saf">Safety rules</button><button id="eqvBtn" title="Equipment viewer (V, or View on a gamepad)">Equipment viewer</button><button id="vr">Enter VR</button>
   </div>
   <div class="row" id="exrow" hidden></div>
   <div class="row" id="view">
@@ -83,7 +98,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
     <div><b>Safety rules</b><ol id="eqvRules"></ol></div>
     <button id="eqvClose">Close viewer (Esc)</button>
   </div>
-  <div id="eqvHelp">Drag to turn, wheel to zoom, click a part. Orange band and plate mark an inert training model.</div>
+  <div id="eqvHelp"><span class="kb">Drag or arrow keys to turn, wheel or + / - to zoom, click a part or Q / E, [ ] exploded view, Esc closes.<br>Gamepad: sticks turn, triggers zoom, LB / RB parts, D-pad exploded view, B closes.<br></span><span class="touch">Drag to turn, pinch to zoom, tap a part. </span>Orange band and plate mark an inert training model.</div>
 </div>
 <div id="gate"><div class="card"><h2>Safety rules</h2><ol id="rules"></ol><p>Follow the official safety orders for every weapon.</p><button id="ok">I understand</button></div></div>
 

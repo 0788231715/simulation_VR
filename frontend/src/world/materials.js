@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { renderer } from "../render/scene.js";
 import { manager } from "../assets/assetManager.js";
+import { keep } from "../render/dispose.js";
 
 export const texturesAllowed = location.protocol !== "file:";
 const loader = new THREE.TextureLoader(manager);
@@ -24,6 +25,7 @@ export function tex(id, kind, metres = 1) {
     t.repeat.set(1 / metres, 1 / metres);
     t.anisotropy = anisotropy;
     if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
+    keep(t);
     cache.set(key, t);
   }
   return cache.get(key);
@@ -67,6 +69,7 @@ export function materials() {
     stone: pbr({ tex: "rocky_terrain_02", metres: 2, color: 0x8a8278, fallback: 0x6b655d }),
     tank: new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: .5 }),
   };
+  keep(...Object.values(lib));   // shared by the village and the FIBUA town
   return lib;
 }
 

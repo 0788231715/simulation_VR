@@ -8,6 +8,7 @@
 // Each group has userData { key, label, part (drill index or -1), explode (local Vector3) }.
 import * as THREE from "three";
 import { WEAPONS } from "../data/weapons.js";
+import { keep } from "../render/dispose.js";
 
 // ---- materials --------------------------------------------------------------------------------
 function mats() {
@@ -69,7 +70,7 @@ function inertPlate(w, h) {
     const x = c.getContext("2d"); x.fillStyle = "#ff7a00"; x.fillRect(0, 0, 512, 96);
     x.fillStyle = "#111"; x.font = "bold 38px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
     x.fillText("INERT TRAINING MODEL", 256, 50);
-    plateTex = new THREE.CanvasTexture(c); plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.anisotropy = 4;
+    plateTex = keep(new THREE.CanvasTexture(c)); plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.anisotropy = 4;
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: plateTex, roughness: .6 }));
   m.name = "inert-plate"; return m;

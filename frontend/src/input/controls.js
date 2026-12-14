@@ -6,9 +6,11 @@ import { renderer, cam, groups, raycaster, v1, v2, setFov } from "../render/scen
 import { act } from "../modes/router.js";
 import { fire, reload } from "../modes/range.js";
 import { pick } from "../modes/drills.js";
-import { take } from "../modes/armoury.js";
+import { take, takeFromRack } from "../modes/armoury.js";
 import { fibua } from "../modes/fibua.js";
 import { menu } from "./xr.js";
+import { focus } from "./focus.js";
+import { viewer } from "../equipment/viewer.js";
 import { task } from "../ui/panel.js";
 
 const canvas = renderer.domElement;
@@ -22,7 +24,7 @@ export function trigger(o, d) {
   if (groups.rack.visible) {
     for (const x of raycaster.intersectObjects(groups.rack.children, true)) {
       let ob = x.object; while (ob && !ob.userData.id) ob = ob.parent;
-      if (ob) { if (!st.held) take(ob.userData.id); else st.msg = "Return your current weapon first."; task(); return; }
+      if (ob) { takeFromRack(ob.userData.id); task(); return; }
     }
     return;
   }
@@ -35,6 +37,10 @@ export function setupControls() {
   addEventListener("keydown", e => {
     if (e.target.tagName === "INPUT" && e.target.type === "text") return;
     keys[e.code] = true;
+    if (viewer.open) { if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault(); return; }   // the viewer has its own keys
+    if (e.code === "KeyV" && !renderer.xr.isPresenting) { viewer.show(st.held); return; }
+    if (e.code === "KeyQ" || e.code === "KeyE") focus.move(e.code === "KeyQ" ? -1 : 1);
+    if ((e.code === "Enter" || e.code === "NumpadEnter") && focus.choose()) e.preventDefault();
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     if (e.code === "KeyR") reload();
     if (e.code === "KeyF" && st.mode === "fibua") fibua.toggleFollow();
@@ -81,7 +87,8 @@ export function keyboardAim(dt) {
 
 export const keyboardMove = () => [(keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0)];
 
-// Gamepad: sticks aim/move, RT fire, LT zoom, X reload, LB/RB position, Y team
+// Gamepad: sticks aim/move, RT fire, LT zoom, X reload, LB/RB position, Y team, View opens the equipment viewer.
+// On the rack and the bench: LB/RB move the focus marker, A chooses (see focus.js).
 const prevButtons = [];
 export const deadzone = v => Math.abs(v) > .15 ? v * Math.abs(v) : 0;
 
@@ -100,6 +107,12 @@ export function gamepadAim(gp, dt) {
   st.pitch = Math.max(-.7, Math.min(.7, st.pitch - deadzone(pad.axes[3]) * dt * zf));
   setFov((st.zoom || B(6)) ? 28 : 70);
   const ks = Object.keys(POS), cyc = d => act("p:" + ks[(ks.indexOf(st.pos) + d + ks.length) % ks.length]);
+  if (edge(8)) { viewer.show(st.held); return; }   // View / Back opens the equipment viewer
+  if (groups.rack.visible || groups.bench.visible) {   // rack and bench: LB / RB move the marker, A chooses
+    if (edge(4)) focus.move(-1); if (edge(5)) focus.move(1);
+    if (edge(0)) focus.choose();
+    return;
+  }
   if (edge(2)) reload(); if (edge(4)) cyc(-1); if (edge(5)) cyc(1);
   if (edge(3) && st.mode === "fibua") fibua.toggleFollow();
 }

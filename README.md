@@ -126,7 +126,11 @@ Characters are rebuilt from the source packs (only needed when changing them):
 (see docs/ASSETS.md).
 
 Mouse aiming: on a range or in FIBUA, click the view to capture the mouse (Esc releases it).
-The left button fires like Space. Arrow keys, gamepad and VR controls are unchanged.
+The left button fires like Space.
+
+Everything also works without a mouse. On the rack and the bench, Q / E (gamepad LB / RB) move a marker and
+Enter (A) chooses; V (gamepad View) opens the equipment viewer. On phones the toolbar folds behind
+**Controls**, and the viewer supports drag to turn and pinch to zoom. The full mapping is in `controllers/README.md`.
 
 ## Test
 
@@ -145,6 +149,18 @@ $env:BASE="http://localhost:8000/"; npm run smoke     # full run, about 1 minute
 ```
 
 The smoke test uses the real GPU. `SOFTWARE=1` forces software WebGL, which is much slower, so the timed checks may fail.
+
+More browser tests (same `BASE` / `FILE` choice as the smoke test):
+
+| Test | Checks |
+|---|---|
+| `node tests/input.mjs` | Keyboard only and gamepad only (a fake gamepad, no controller needed): rack, full drills, wrong choice counted, equipment viewer, FIBUA end screen |
+| `node tests/persist.mjs` | Quality, environment and offline best scores survive a reload; damaged stored values fall back to defaults |
+| `node tests/mobile.mjs` | Phone size with touch: folding toolbar, viewer layout, tap to select, drag to turn, pinch to zoom |
+| `node tests/perf.mjs` | Needs `BASE`. Frame-time budget per scene (median 50 fps, 90th percentile 30 fps), start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low) |
+
+Run `perf.mjs` on the target laptop **plugged in** and with nothing else heavy running: on battery, Windows lowers
+the graphics clock and the numbers drop (FIBUA measured 60 fps plugged in, with occasional 30 fps frames on battery).
 
 Dashboard browser test: it adds trainees, an exercise and equipment, so run the server on a throwaway
 database and make an instructor account there first:

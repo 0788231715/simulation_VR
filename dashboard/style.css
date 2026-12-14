@@ -23,3 +23,12 @@ th{color:#8fc46a} tr.sel td{background:#22301a}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px} @media(max-width:800px){.cols{grid-template-columns:1fr}}
 .inst-hidden .inst{display:none!important}
 dialog{background:#182014;color:#e8eedf;border:1px solid #3a4533;border-radius:6px} dialog form{display:flex;flex-direction:column;gap:10px;min-width:300px}
+/* the hidden attribute must win over the display rules above (buttons, nav) */
+[hidden]{display:none!important}
+/* narrow screens: tabs and wide tables scroll sideways instead of running off the page */
+nav{overflow-x:auto;scrollbar-width:thin}
+@media(max-width:700px){
+  header{padding:10px 12px} h1{font-size:18px} main{padding:0 10px 20px} nav{padding:8px 10px 0}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+  .narrow{margin:16px auto}
+}

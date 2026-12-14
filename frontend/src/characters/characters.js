@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { assets } from "../assets/assetManager.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { gun } from "../equipment/models.js";
+import { keep, disposeTree } from "../render/dispose.js";
 
 const BASE = "./assets/characters/";
 export const BODY_URLS = { male: BASE + "male.glb", female: BASE + "female.glb" };
@@ -29,6 +30,12 @@ export function loadPeople() {
         split[c.name] = { upper: new THREE.AnimationClip(c.name + "_up", c.duration, up), lower: new THREE.AnimationClip(c.name + "_low", c.duration, low) };
       }
       prepareBody(m.scene); prepareBody(f.scene);
+      // body geometry, materials and textures are shared by every person: never freed when a scene is rebuilt
+      for (const s of [m.scene, f.scene]) s.traverse(o => {
+        if (!o.isMesh) return;
+        keep(o.geometry);
+        for (const mt of [o.material].flat()) { keep(mt); for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap"]) keep(mt[k]); }
+      });
       return { male: m, female: f, clips, split };
     })
     .catch(e => { kit = null; throw e; });
@@ -242,6 +249,8 @@ function rifle() {
     const geo = mergeGeometries(parts);
     geo.rotateY(Math.PI);                 // the model's barrel points along -Z: turn it to the person's front (+Z)
     rifleMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .3 }));
+    keep(rifleMesh.geometry, rifleMesh.material);
+    disposeTree(src);   // the parts were only needed to build the merged mesh
   }
   const m = rifleMesh.clone(); m.castShadow = false; return m;   // too thin to matter in the shadow map
 }

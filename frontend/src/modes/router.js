@@ -9,6 +9,7 @@ import { buildRange, clearRange } from "./range.js";
 import { buildBench } from "./drills.js";
 import { startTest } from "./test.js";
 import { fibua } from "./fibua.js";
+import { focus } from "../input/focus.js";
 
 export const isRangeMode = m => m === "stand" || m === "move" || m === "test" || m === "fibua";
 
@@ -22,6 +23,7 @@ export function setMode(m) {
   $("cross").style.display = isR ? "block" : "none";
   if (st.heldModel) st.heldModel.visible = isR;
   if (isR) { if (m === "fibua") { clearRange(); fibua.start(); } else buildRange(); }
+  focus.reset();
   if (isB) buildBench();
   if (m === "arm") buildRack();
   st.ammo = st.w.mag; st.rel = 0; st.shots = st.hits = st.score = 0; st.yaw = 0; st.pitch = isB ? -.35 : 0;

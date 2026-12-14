@@ -7,11 +7,12 @@ import { groups, raycaster } from "../render/scene.js";
 import { hud } from "../ui/panel.js";
 import { fibua } from "./fibua.js";
 import { applyShadows } from "../render/environment.js";
+import { clearGroup } from "../render/dispose.js";
 
 const range = groups.range;
 let targets = [], targetMeshes = [];
 
-export function clearRange() { range.clear(); targets = []; targetMeshes = []; }
+export function clearRange() { clearGroup(range); targets = []; targetMeshes = []; }
 
 export function buildRange() {
   clearRange();

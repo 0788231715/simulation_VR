@@ -11,6 +11,7 @@ import { applyShadows } from "../render/environment.js";
 import { world } from "../world/environmentManager.js";
 import { materials, boxGeo, paint } from "../world/materials.js";
 import { loadPeople, makePerson, peopleAvailable } from "../characters/characters.js";
+import { clearGroup } from "../render/dispose.js";
 
 const town = groups.town;
 const P = new THREE.Vector3();          // player head position, updated every frame
@@ -59,7 +60,7 @@ function mkActor(x, z, y, civ, alt) {
 }
 
 function buildTown() {
-  town.clear(); boxes = []; walls = [];
+  clearGroup(town); boxes = []; walls = [];
   const village = world.id === "village", mats = village ? materials() : null;
   OBSTACLES.forEach(([x, z, bw, d, h, c], i) => {
     // Same boxes as before (they are the collision and line-of-sight shapes); only the look changes per environment.
@@ -135,7 +136,7 @@ function fall(g) {
 }
 
 function start() {
-  buildTown(); fibua.hp = 100; fibua.taken = 0; fibua.civ = 0; fibua.over = false; st.res = "";
+  buildTown(); fibua.hp = 100; fibua.taken = 0; fibua.civ = 0; fibua.over = false; fibua.shownFinal = false; st.res = "";
   rig.position.set(0, rig.position.y, 26);
 }
 
@@ -177,7 +178,7 @@ function shootAt(g) {
   const b = raycaster.intersectObjects(walls).length; raycaster.far = Infinity;
   if (b) return;
   if (Math.random() < Math.max(.1, .32 * (1 - dist / 70)) * EXPOSURE[st.pos] * (st.moving ? .8 : 1)) {
-    fibua.hp -= 10; fibua.taken++; fibua.flash = .5; snd(110, .25, "sawtooth", .25);
+    fibua.hp = Math.max(0, fibua.hp - 10); fibua.taken++; fibua.flash = .5; snd(110, .25, "sawtooth", .25);
     if (fibua.hp <= 0) { fibua.over = true; st.res = "<b>You were hit: mission failed.</b> Enemies left: " + fibua.left() + "."; say("Casualty"); task(); report("casualty"); }
   }
 }
@@ -245,7 +246,11 @@ function drawMinimap() {
 // mx/mz: strafe and forward input (-1..1), from keyboard, gamepad or VR thumbstick.
 function update(dt, mx, mz) {
   animatePeople(dt);
-  if (fibua.over) return;
+  if (fibua.over) {   // mission over: let the hit flash fade and show the final numbers once
+    fibua.flash = Math.max(0, fibua.flash - dt); $("fl").style.opacity = fibua.flash;
+    if (!fibua.shownFinal) { fibua.shownFinal = true; hud(); }
+    return;
+  }
   const l = Math.hypot(mx, mz);
   if (l > .15) {
     st.moving = true; cam.getWorldDirection(v2);
