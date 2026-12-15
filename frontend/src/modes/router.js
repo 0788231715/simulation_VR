@@ -10,6 +10,7 @@ import { buildBench } from "./drills.js";
 import { startTest } from "./test.js";
 import { fibua } from "./fibua.js";
 import { focus } from "../input/focus.js";
+import { explore } from "./explore.js";
 
 export const isRangeMode = m => m === "stand" || m === "move" || m === "test" || m === "fibua";
 
@@ -28,6 +29,8 @@ export function setMode(m) {
   if (m === "arm") buildRack();
   st.ammo = st.w.mag; st.rel = 0; st.shots = st.hits = st.score = 0; st.yaw = 0; st.pitch = isB ? -.35 : 0;
   if (m === "test") startTest();
+  if (m === "explore") { if (st.heldModel) st.heldModel.visible = false; explore.start(); }
+  $("usePrompt").hidden = true;
   document.querySelectorAll("[data-a]").forEach(b => b.classList.toggle("on", b.dataset.a === m));
   if (!isR && document.pointerLockElement) document.exitPointerLock();
   task(); hud();
@@ -37,6 +40,7 @@ export function setMode(m) {
 export function act(a) {
   if (a.startsWith("p:")) { st.pos = a.slice(2); $("pos").value = st.pos; snd(500, .05); hud(); return; }
   if (a === "ret") { giveBack(); setMode("arm"); st.msg = "Weapon returned to the rack."; task(); return; }
+  if (a === "explore") { setMode("explore"); return; }   // exploring needs no weapon
   if (a !== "arm" && !st.held) { setMode("arm"); st.msg = "Take a weapon from the rack first."; task(); return; }
   if (a === "fibua" && st.w.far) { setMode("arm"); st.msg = "FIBUA needs a small arm. Return the 81 mm and take another weapon."; task(); return; }
   setMode(a);

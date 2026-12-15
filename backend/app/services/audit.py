@@ -12,6 +12,9 @@ from app.models.foundation import AuditEntry
 from app.services import events
 
 SECRET = {"password_hash", "token_hash", "password"}
+PROTECTED = "(protected)"
+# kept readable in protected records: who and what the record is about, never its content
+VISIBLE = {"id", "department_id", "personnel_id", "household_id", "incident_id", "status", "created_at", "at", "day"}
 
 
 def _json(v):
@@ -40,14 +43,18 @@ def changed(before: dict | None, after: dict | None) -> tuple[dict | None, dict 
 
 def record(db: AsyncSession, action: str, *, actor=None, entity: str = "", entity_id="", before: dict | None = None,
            after: dict | None = None, department_id: int | None = None, summary: str = "", ip: str = "",
-           source: str = "api", event: bool = True) -> AuditEntry:
-    """actor: a User or None (the trainer, an anonymous caller). Also publishes the domain event `action`."""
+           source: str = "api", event: bool = True, protect: bool = False) -> AuditEntry:
+    """actor: a User or None (the trainer, an anonymous caller). Also publishes the domain event `action`.
+    protect: the record holds protected information (medical, welfare, household): the entry and the event say which
+    fields changed but not their values."""
     b, a = changed(before, after)
+    if protect:
+        b, a = ({k: (v if k in VISIBLE else PROTECTED) for k, v in d.items()} if d else d for d in (b, a))
     row = AuditEntry(actor_id=getattr(actor, "id", None), actor_name=getattr(actor, "username", "")[:40], action=action,
                      entity=entity, entity_id=str(entity_id or ""), department_id=department_id, summary=summary[:200],
                      before=b, after=a, ip=ip[:45])
     db.add(row)
     if event:
         events.publish(db, action, source=source, entity=entity, entity_id=entity_id, actor_id=row.actor_id,
-                       payload={"summary": row.summary, **({"after": a} if a else {})})
+                       payload={"summary": row.summary, **({"after": a} if a else {}), **({"department_id": department_id} if department_id is not None else {})})
     return row

@@ -22,6 +22,8 @@ training sessions, and a dashboard for instructors and administrators.
 
 ## Setup (Windows, PowerShell)
 
+How to use the trainer and the dashboard, by role: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
 ```powershell
 cd backend
 python -m venv .venv
@@ -70,12 +72,16 @@ Each account has one role; a role is a set of permissions. Built-in roles (they 
 
 | Role | Can |
 |---|---|
-| `admin` | Everything, including departments, roles, the catalogue and the audit log |
-| `instructor` | Results, trainees, exercises, equipment records and accounts (exactly what instructors could do before roles existed), and read the catalogue, departments and roles |
-| `trainee` | Their own results, and read the catalogue |
-| `auditor` | Read-only: audit log, events, results, trainees, equipment, departments, roles |
-| `logistics_officer` | Equipment records; read the catalogue and departments |
-| `engineer`, `medical_officer` | Read the catalogue and departments (their own modules come in later phases) |
+| `admin` | Everything, including departments, roles, accounts, the catalogue and the audit log |
+| `instructor` | Training (courses, sessions, assessments, scenarios, certificates), trainees, exercises, results, equipment records, accounts, personnel and welfare; reads logistics, engineering, emergency and humanitarian records; reports and optional AI drafting |
+| `trainee` | The trainer, their own results, the catalogue, the learning library, communications and their own incident reports |
+| `auditor` | Read-only oversight: audit log, events, results and the records of every module, communications monitoring, reports |
+| `logistics_officer` | Equipment, stock, procurement, movements (and approving them), maintenance and vehicles; reports and optional AI drafting |
+| `engineer` | Infrastructure, inspections, readings, work orders and maintenance |
+| `medical_officer` | Medical readiness, medical incidents, requests, referrals and emergency medical cover |
+| `coordinator` | Fictional emergency and humanitarian exercises: incidents, resources, shelters, communities, distributions, evacuations, alerts and announcements; reports and optional AI drafting |
+
+Every role can send messages, report incidents and see its own tasks and notifications (Communications).
 
 An administrator can make custom roles. Some permissions (results, trainees, equipment) can be limited to the
 account's own department and the departments below it. Nobody can give an account more rights than their own,
@@ -105,8 +111,32 @@ Tabs appear according to the account's permissions.
 - **Departments & roles:** the department tree and the roles with their permissions; administrators add and edit them.
 - **Audit log:** every change, with who, when, from where, and the values before and after (passwords are never
   recorded). Filter by kind of action. The log cannot be edited or deleted, also not directly in the database.
+- **Training** (Phase 2): courses in the 14 training categories, facilities, the schedule (facilities and instructors
+  cannot be double-booked), enrollment, attendance, assessment templates with weighted and critical criteria,
+  **Record assessment** (scored with an explanation per criterion; criteria without evidence stop it), the review
+  queue (someone other than the assessor approves), certificates, competencies, **Trainee history**, and scenarios:
+  write, submit, approve (not by the author), assign (prerequisites checked), **Launch in trainer** (the assigned
+  trainees see the scenario briefing when they type their name) and **Record run**. **Overview** shows progress
+  computed from stored records.
 
-A trainee account sees **My results** (their own linked results and CSV) and the **Catalogue**.
+- **Overview** (the landing tab): widgets for each area the account may read, narrowed by department if wanted:
+  my work, institution, personnel, training, equipment and logistics, incidents, humanitarian, analytics, an
+  operations map of the fictional sites and recent activity. **Customise** shows, hides and orders widgets (saved
+  for the account); **Live refresh** updates every 30 seconds; every chart has **Show as table**; **Download CSV**.
+- **Personnel, Logistics, Engineering, Medical, Emergency, Humanitarian, Learning, Communications, Analytics:** the
+  module tabs (Phases 6 to 12). Each records list has search, filters and **Download CSV**. Communications holds the
+  inbox, announcements, tasks and incident reports; Analytics holds explained analyses, forecasts, the resource
+  estimate and reports that someone other than the author approves.
+- **Header:** search across every record the account can read, the light/dark theme (saved for the account) and
+  the inbox.
+
+A trainee account sees **Overview**, **My results**, the **Catalogue**, **Learning** and **Communications**.
+
+AI-assisted report drafting is optional and off by default. To use it: install `backend/requirements-ai.txt`, set
+`TACSIM_AI_ENABLED=true`, and give the server credentials through the Anthropic SDK's own lookup (`ant auth login`
+or `ANTHROPIC_API_KEY` in the server's environment, never in the repository). Without it, reports are written from
+the calculated figures; with it, every number in the AI text is checked against those figures and a person approves
+the report.
 
 Opening `frontend/dist/index.html` directly as a file also works; scores are then kept in the browser only.
 
@@ -120,6 +150,14 @@ The second toolbar row controls the simulation view:
   Every environment is fictional and labelled on screen as a simulated environment, not a real site.
 - **Weather**: clear, overcast, morning mist or rain.
 - **Ambient sound**: wind, birds by day, crickets at night, rain (synthesised in the browser).
+
+Only the selected environment is kept in memory; switching unloads the previous one (switching back rebuilds it).
+
+**Explore** (toolbar, no weapon needed): walk the environment on foot. WASD walks (Shift faster), the mouse or the
+arrow keys look around, a gamepad's left stick walks. The ground height is followed; buildings, trees and tanks
+block the way; the range danger area, deep water and steep slopes cannot be entered. Near a point you can use
+(community notice board, rainwater-tank taps, range firing point, FIBUA entrance) a **Use (E)** prompt appears.
+The panel shows the ground surface, the area you are in and the last things that happened.
 
 Equipment: every weapon is an inert training model (orange muzzle band and INERT TRAINING MODEL plate; outside shape
 and field-strip groups only). **Equipment viewer** (toolbar) shows a model up close: drag to turn, wheel to zoom,
@@ -172,7 +210,7 @@ From the project root:
 
 ```powershell
 backend\.venv\Scripts\python -m pytest tests
-cd frontend; npm run test:sim      # simulation core: same seed same state, frame-rate independence, save and load
+cd frontend; npm run test:sim      # simulation core and environment engine (collision, zones, navigation)
 ```
 
 Browser smoke test (needs Google Chrome; with the server running on port 8000):
@@ -190,6 +228,8 @@ More browser tests (same `BASE` / `FILE` choice as the smoke test):
 | Test | Checks |
 |---|---|
 | `node tests/input.mjs` | Keyboard only and gamepad only (a fake gamepad, no controller needed): rack, full drills, wrong choice counted, equipment viewer, FIBUA end screen |
+| `node tests/engine.mjs` | Environment engine in the trainer: zones, obstacles, Explore walking and ground following, collision, danger area, interaction, save/restore, path finding, unloading on switch |
+| `node tests/training.mjs` | Training module in the dashboard with two instructors (needs `INST_USER`, `INST2_USER`, `PASS`) |
 | `node tests/persist.mjs` | Quality, environment and offline best scores survive a reload; damaged stored values fall back to defaults |
 | `node tests/mobile.mjs` | Phone size with touch: folding toolbar, viewer layout, tap to select, drag to turn, pinch to zoom |
 | `node tests/perf.mjs` | Needs `BASE`. Per scene: frame time (median 50 fps, 90th percentile 30 fps), draw calls (≤ 250) and triangles (≤ 500k); start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low). `BASELINE=1` for a baseline (see below) |
@@ -225,6 +265,28 @@ administrator made with `create-user <name> --role admin`; `SHOTS=<folder>` save
 $env:ADMIN_USER="e2e_admin"; $env:ADMIN_PASS="<password>"; node tests/foundation.mjs
 ```
 
+The module tests use one account per role on the same throwaway database (make them with `create-user`, one
+shared password in `PASS`). Run them in this order on a fresh database; together they take about 10 minutes:
+
+| Test | Accounts (environment variables) |
+|---|---|
+| `foundation.mjs` | `ADMIN_USER`, `ADMIN_PASS`, `INST_USER`, `INST_PASS` |
+| `dashboard.mjs` | `INST_USER`, `INST_PASS` |
+| `training.mjs` | `INST_USER`, `INST2_USER` |
+| `personnel.mjs` | `INST_USER`, `INST2_USER`, `MED_USER` |
+| `logistics.mjs` | `ADMIN_USER`, `LOG_USER`, `LOG2_USER` |
+| `support.mjs` | `ADMIN_USER`, `INST_USER`, `LOG_USER`, `ENG_USER`, `MED_USER`, `COORD_USER` |
+| `humanitarian.mjs` | `INST_USER`, `LOG_USER`, `COORD_USER`, `TR_USER` |
+| `comms.mjs` | `INST_USER`, `INST2_USER`, `ENG_USER`, `COORD_USER`, `TR_USER` |
+| `analytics.mjs` | `LOG_USER`, `INST_USER`, `TR_USER` |
+| `overview.mjs` | `ADMIN_USER`, `LOG_USER`, `TR_USER` |
+
+Roles: `ADMIN` admin, `INST`/`INST2` instructor, `LOG`/`LOG2` logistics_officer, `ENG` engineer, `MED`
+medical_officer, `COORD` coordinator, `TR` trainee. The 3D checks (`engine`, `environments`, `characters`,
+`conditions`, `persist`, `input`, `mobile`, `smoke`) need only `BASE`. The latest full results are in
+[docs/COMPLETION_MATRIX.md](docs/COMPLETION_MATRIX.md) ("Final verification"); every suite, what it covers and how
+to run it: [docs/TESTING.md](docs/TESTING.md).
+
 ## Configuration
 
 Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committed):
@@ -236,6 +298,10 @@ Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committe
 | `TACSIM_SESSION_HOURS` | `12` (how long a login lasts) |
 | `TACSIM_COOKIE_SECURE` | `false` (set `true` when the server is behind HTTPS) |
 | `TACSIM_BACKUP_BEFORE_MIGRATE` | `true` |
+| `TACSIM_AI_ENABLED` | `false` (optional AI report drafting; see Dashboard) |
+| `TACSIM_AI_MODEL` | `claude-opus-5-5` |
+| `TACSIM_AI_EFFORT` | `medium` |
+| `TACSIM_AI_TIMEOUT_S` | `90` |
 
 ## API
 
@@ -265,6 +331,24 @@ Settings use the `TACSIM_` prefix and can be set in `backend/.env` (not committe
 | GET | `/api/audit?action&entity&entity_id&actor_id&before_id&limit` | Audit log, newest first (`audit.read`) |
 | GET | `/api/events?since_id&type&limit` | Event log, oldest first after `since_id`, for live views (`events.read`) |
 | GET, PATCH | `/api/catalogue[/{id}]?kind&status&q` | Operations and training catalogue (`catalogue.read` / `catalogue.manage`) |
+| GET, POST, PATCH, DELETE | `/api/r/<name>[/{id}]?q&<column>=&limit&offset` | Declared records (Phase 2 on): facilities, courses, enrollments, course_sessions, assessments, scenarios; read-only lists of attendance, assessment_records, certificates, competency_records, scenario_assignments, scenario_runs. Each has its own read and manage permission |
+| GET | `/api/meta/resources` | The record types the account may read, with their fields (the dashboard builds its forms from this) |
+| PUT | `/api/course-sessions/{id}/attendance` | Record attendance for enrolled trainees (`training.manage`) |
+| POST | `/api/assessment-records`, `/api/assessment-records/{id}/review`, `…/certificate` | Score an assessment (explained per criterion), independent review, certificate |
+| POST | `/api/certificates/{id}/revoke` | Revoke with a reason (`certificates.issue`) |
+| POST | `/api/scenarios/{id}/submit\|approve\|return\|retire\|assign\|launch\|runs` | Scenario lifecycle, assignment with prerequisites, launch into the trainer, record a run |
+| POST | `/api/scenario-runs/{id}/review` | Independent review of a run |
+| GET | `/api/trainees/{id}/history`, `/api/training/progress`, `/api/training/instructors`, `/api/me/training` | Training history and competencies, progress from stored records, instructor load, a trainee's own training |
+| GET, POST, … | `/api/personnel…`, `/api/personnel-changes/…` | Personnel (Phase 6): roster, week, summary, readiness, change requests approved by another person |
+| GET, POST, … | `/api/stock/…`, `/api/requisitions/…`, `/api/purchase-orders/…`, `/api/assets/…`, `/api/repairs/…`, `/api/maintenance/…`, `/api/trips/…`, `/api/logistics/report` | Logistics (Phase 8): movements with approval, procurement, assets, repairs, maintenance plans, vehicle trips |
+| GET, POST, … | `/api/engineering/…`, `/api/medical/…`, `/api/emergency/…` | Engineering, medical and emergency coordination (Phase 9) |
+| GET, POST, … | `/api/humanitarian/…`, `/api/distributions/…`, `/api/evacuations/…` | Peace support and humanitarian exercises (Phase 10) |
+| GET, POST, … | `/api/announcements`, `/api/messages/…`, `/api/notifications`, `/api/tasks`, `/api/incident-reports`, `/api/comms/…` | Communications (Phase 11) |
+| GET, POST | `/api/analytics[/{key}]`, `/api/analytics/estimate`, `/api/analysis-reports[/{id}[/review\|/download]]`, `/api/ai/status` | Analyses, forecasts, reports with independent approval, optional AI drafting (Phase 12) |
+| GET, PUT | `/api/overview[.csv]`, `/api/map`, `/api/activity`, `/api/search?q=`, `/api/preferences/{dashboard\|theme}` | Dashboard integration (Phase 13) |
+| GET | `/api/r/<name>/export.csv?q&<column>=` | CSV export of a records list with its filters (audited; not for protected records) |
+
+The complete, current list with request and response schemas is at http://localhost:8000/docs while the server runs.
 
 Scripts may send the login token as `Authorization: Bearer <token>` instead of the cookie.
 
@@ -288,7 +372,13 @@ Timestamps are returned in UTC (ISO 8601 with `Z`).
   name. Run it on a trusted local network, not on the open internet.
 - There is no HTTPS in the app itself. On a network, put it behind an HTTPS reverse proxy and set
   `TACSIM_COOKIE_SECURE=true`.
-- CSV reports neutralise spreadsheet formulas in text cells.
+- CSV reports and record exports neutralise spreadsheet formulas in text cells. Exports are audited, limited to
+  the records the account can see and refused for protected records (medical, welfare, conduct).
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy:
+  same-origin`; API responses are `Cache-Control: no-store`; the dashboard has a strict Content-Security-Policy
+  (its own scripts and styles only). The trainer has no Content-Security-Policy yet.
+- `tests/test_security.py` checks every API route (from the OpenAPI schema) without an account and as a trainee,
+  the headers, the session cookie and server-side logout, error responses and input validation.
 
 ## Third-party assets
 

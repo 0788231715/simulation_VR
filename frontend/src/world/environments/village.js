@@ -8,6 +8,7 @@ import { fbm, noise, rng, smoothstep } from "../noise.js";
 import { buildTerrain } from "../terrain.js";
 import { Builder, house, annex, tank, shop } from "../buildings.js";
 import { buildVegetation } from "../vegetation.js";
+import { RoadNetwork } from "../roads.js";
 
 export const info = {
   id: "village",
@@ -35,16 +36,11 @@ const ROADS = [
   [2, [[-100, 0], [-150, 15], [-210, 20]]],
 ];
 
-function segDist(px, pz, [ax, az], [bx, bz]) {
-  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
-}
+// One reusable road network (world/roads.js): distances, the road bed, the mask, walking routes
+const roads = new RoadNetwork(ROADS, { surface: "murram" });
+ROADS.slice(4).forEach((_, i) => { roads.roads[4 + i].surface = "path"; });   // the last three are footpaths
 // Distance to the nearest road edge (negative = on the road)
-function roadDist(x, z) {
-  let best = 1e9;
-  for (const [w, pts] of ROADS) for (let i = 0; i < pts.length - 1; i++) best = Math.min(best, segDist(x, z, pts[i], pts[i + 1]) - w / 2);
-  return best;
-}
+const roadDist = (x, z) => roads.dist(x, z);
 
 // ----- Height field
 function hills(x, z) {
@@ -86,11 +82,7 @@ function drawMask(yards) {
   const c = document.createElement("canvas"); c.width = c.height = MASK.res;
   const x = c.getContext("2d"), k = MASK.res / MASK.size, X = v => (v - MASK.origin[0]) * k, Z = v => (v - MASK.origin[1]) * k;
   x.fillStyle = "#000"; x.fillRect(0, 0, MASK.res, MASK.res);
-  x.lineCap = x.lineJoin = "round";
-  for (const [w, pts] of ROADS) {
-    x.strokeStyle = "rgb(255,0,0)"; x.lineWidth = w * k;
-    x.beginPath(); pts.forEach(([px, pz], i) => i ? x.lineTo(X(px), Z(pz)) : x.moveTo(X(px), Z(pz))); x.stroke();
-  }
+  roads.drawMask(x, X, Z, k);
   // swept bare-earth yards around homesteads
   x.fillStyle = "rgba(255,0,0,.85)";
   yards.forEach(([px, pz, r]) => { x.beginPath(); x.ellipse(X(px), Z(pz), r * k, r * .8 * k, 0, 0, 7); x.fill(); });
@@ -116,8 +108,41 @@ const footprintOk = (x, z, w, d, rot) => {
   return Math.min(...hs);
 };
 
-export function build() {
+// Engine profile (Phase 3): the values the village always used, plus where people can walk.
+export const profile = {
+  ambience: "rural",
+  climate: { tempDay: 24, tempNight: 15, humidity: .7, surface: "grass" },
+  nav: { bounds: { x0: -260, z0: -260, x1: 260, z1: 200 }, cell: 2, maxSlope: .6, radius: .4 },
+};
+
+// What the ground is at (x, z): read by footsteps, mud and flooding (Phase 5) and by the navigation grid
+function surface(x, z) {
+  if (roadDist(x, z) < 0) return "road";
+  const play = playMask(x, z);
+  if (play >= 1) return Math.abs(x) <= 18 && z > -3 && z < 3 ? "soil" : "grass";
+  const h = height(x, z), e = 1, slope = Math.abs(height(x + e, z) - height(x - e, z)) / 2;
+  const [soil, field, , rock] = splat(x, z, h, slope);
+  if (rock > .5) return "rock";
+  if (soil > .5 || field > .5) return "soil";
+  return "grass";
+}
+
+// ctx: the environment engine's build context (optional, so the village can still be built on its own)
+export function build(ctx = null) {
   const t0 = performance.now(), rnd = rng(2026), group = new THREE.Group();
+  const col = ctx ? ctx.colliders : null;
+  let tanks = 0;
+  if (ctx) {
+    ctx.setHeight(height); ctx.setSurface(surface);
+    ctx.roads(roads);
+    ctx.sound({ id: "trading-centre", kind: "market", x: -75, z: 57, radius: 45, volume: .6 });
+    ctx.zone({ id: "range", kind: "training", label: "Range (flat, inert training only)", shape: { type: "rect", ...RANGE } });
+    ctx.zone({ id: "fibua", kind: "training", label: "FIBUA training town", shape: { type: "rect", ...FIBUA } });
+    // the range danger area as a polygon (the sector behind the targets): nobody is placed or routed there
+    ctx.zone({ id: "danger", kind: "danger", label: "Range danger area", shape: { type: "poly", pts: [[-40, 6], [40, 6], [355, -900], [-355, -900]] } });
+    ctx.zone({ id: "trading-centre", kind: "settlement", label: "Trading centre (fictional)", shape: { type: "rect", x0: -106, z0: 44, x1: -44, z1: 70 } });
+    ctx.zone({ id: "valley", kind: "area", label: "Valley floor", shape: { type: "rect", ...CORE } });
+  }
   group.name = "env-village";
   const b = new Builder(), yards = [], placed = [], spots = { banana: [], eucalyptus: [], broadleaf: [], tufts: [] };
   const free = (x, z, r) => placed.every(([a, c, rr]) => Math.hypot(a - x, c - z) > r + rr);
@@ -133,6 +158,9 @@ export function build() {
     const y = footprintOk(sx, z0, 7, 9, rot);
     if (y === null || !free(sx, z0, 4.5)) continue;
     shop(b, sx, y, z0, rot, rnd, shopIndex++); placed.push([sx, z0, 4.5]);
+    if (col) col.box(sx, z0, 7, 9, rot, "building");
+    if (ctx && shopIndex === 1) ctx.interaction({ id: "notice-board", kind: "notice_board", label: "Community notice board (fictional)",
+      x: sx, z: z0 - (rot ? -1 : 1) * 5.5, prompt: "Read the community notices (training content only)" });
     // a spot in front of the shop for people chatting (between the veranda and the road)
     const cz = z0 - side * 6.2; if (rnd() < .7) life.chats.push([sx + (rnd() - .5) * 3, cz, rot]);
   }
@@ -159,10 +187,20 @@ export function build() {
     const y = footprintOk(x, z, w + 1, d + 1, rot);
     if (y === null) return;
     house(b, x, y, z, rot, { w, d, style: rnd() < .55 ? "brick" : "plaster", roof: rnd() < .6 ? "ironGalv" : "ironRust", rnd });
-    placed.push([x, z, 8]); yards.push([x + Math.sin(rot) * 3, z + Math.cos(rot) * 3, 7 + rnd() * 3]);
+    placed.push([x, z, 8]);
+    if (col) col.box(x, z, w, d, rot, "building"); yards.push([x + Math.sin(rot) * 3, z + Math.cos(rot) * 3, 7 + rnd() * 3]);
     const back = (v, s) => [x - Math.sin(rot) * v + Math.cos(rot) * s, z - Math.cos(rot) * v - Math.sin(rot) * s];
-    if (rnd() < .5) { const [ax, az] = back(6, (rnd() - .5) * 6), ay = footprintOk(ax, az, 3.2, 2.8, rot); if (ay !== null) annex(b, ax, ay, az, rot); }
-    if (rnd() < .35) { const [tx, tz] = back(-1, w / 2 + 1.2); if (!inDanger(tx, tz)) tank(b, tx, height(tx, tz), tz); }
+    if (rnd() < .5) { const [ax, az] = back(6, (rnd() - .5) * 6), ay = footprintOk(ax, az, 3.2, 2.8, rot); if (ay !== null) { annex(b, ax, ay, az, rot); if (col) col.box(ax, az, 3.2, 2.8, rot, "building"); } }
+    if (rnd() < .35) {
+      const [tx, tz] = back(-1, w / 2 + 1.2);
+      if (!inDanger(tx, tz)) {
+        tank(b, tx, height(tx, tz), tz);
+        if (col) col.circle(tx, tz, 1, "tank");
+        // rainwater tanks near the centre are water points (used by humanitarian and welfare exercises)
+        if (ctx && Math.hypot(tx, tz) < 180) ctx.interaction({ id: "tank-" + (++tanks), kind: "water_point",
+          label: "Rainwater tank", x: tx, z: tz, radius: 1.8, prompt: "Open or close the tap", states: ["closed", "open"] });
+      }
+    }
     const [gx, gz] = back(10 + rnd() * 4, (rnd() - .5) * 10), n = 8 + Math.floor(rnd() * 14);
     for (let k = 0; k < n; k++) {
       const px = gx + (rnd() - .5) * 12, pz = gz + (rnd() - .5) * 12;
@@ -191,21 +229,27 @@ export function build() {
   }
 
   // Walking routes: road and footpath sections near the village centre, on the road edge, wholly in safe ground
-  for (const [w, pts] of ROADS) for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
-    if (Math.hypot((ax + bx) / 2, (az + bz) / 2) > 260 || len < 20) continue;
-    for (const side of [-1, 1]) {
-      const off = Math.max(.5, w / 2 - .7) * side, a = [ax + nx * off, az + nz * off], c = [bx + nx * off, bz + nz * off];
-      let ok = true; for (let t = 0; t <= 1; t += .05) ok = ok && safe(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t);
-      if (ok) life.routes.push([a, c]);
-    }
-  }
+  life.routes.push(...roads.routes(safe, { maxFromCentre: 260, minLen: 20, edge: .7 }));
   group.userData.life = life;
   group.userData.height = height;
+  if (col) {
+    spots.eucalyptus.forEach(([x, z]) => col.circle(x, z, .35, "tree"));
+    spots.broadleaf.forEach(([x, z]) => col.circle(x, z, .45, "tree"));
+  }
+  if (ctx) {
+    ctx.interaction({ id: "firing-point", kind: "training_point", label: "Range firing point", x: 0, z: 0, radius: 3,
+      prompt: "Range practice with inert training models" });
+    ctx.interaction({ id: "fibua-entry", kind: "training_point", label: "FIBUA town entrance", x: 0, z: 36, radius: 3,
+      prompt: "Building-clearance drill area (training only)" });
+  }
 
   const terrain = buildTerrain({ height, splat, center: [0, -25], mask: drawMask(yards) });
   terrain.name = "terrain";
-  group.add(terrain, b.finish(), buildVegetation(spots, height));
+  // Vegetation in 400 m cells, with shadow-only copies in 120 m cells. Measured on the HD 620 (Low, 1280x720, bench
+  // drill): 120 m cells 246 draws, median 14.3 ms; 400 m cells 156 draws, 13.7 ms; 400 m with 120 m shadow copies
+  // 151 draws, 12.4 ms. Any cell above 120 m raised the 90th-percentile frame time from about 16 ms to 28-30 ms
+  // (more vegetation in view), still within the 33.4 ms limit; 120 m cells break the draw-call budget in the ranges.
+  group.add(terrain, b.finish(), buildVegetation(spots, height, 11, 400, 120));
   group.userData.stats = {
     buildings: b.count, ...group.children[2].userData.stats, lifeSpots: life.routes.length + life.chats.length + life.work.length, terrain: terrain.userData.stats,
     buildMs: Math.round(performance.now() - t0),

@@ -4,9 +4,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # Values the trainer understands (frontend/index.html selects and the trainer's mode names)
-Environment = Literal["village", "plain"]
+Environment = Literal["village", "jungle", "urban", "desert", "plain"]
 TimeOfDay = Literal["dawn", "morning", "midday", "afternoon", "dusk", "night", "live"]
-Weather = Literal["clear", "overcast", "mist", "rain"]
+Weather = Literal["clear", "overcast", "mist", "rain", "storm", "dust", "variable"]
 Activity = Literal["stand", "move", "dis", "asm", "test", "fibua"]
 # A roles.key; checked against the roles table by the API (built-in: admin, instructor, trainee, auditor, ...)
 RoleKey = Field(min_length=3, max_length=20, pattern=r"^[a-z][a-z0-9_]+$")
@@ -142,9 +142,14 @@ class TrainerExercise(BaseModel):
     time_of_day: str
     weather: str
     activities: list[str]
+    briefing: dict | None = None    # set when the exercise was launched from a scenario (Phase 2)
 
 
 # ---- equipment
+# Phase 8: asset categories (generic institutional equipment)
+AssetCategory = Literal["training_aid", "communications", "medical", "engineering", "field", "office", "workshop", "vehicle_equipment", "other"]
+
+
 class ItemIn(BaseModel):
     kind: str = Field(min_length=1, max_length=40)
     label: str = Field(min_length=1, max_length=60)
@@ -152,6 +157,9 @@ class ItemIn(BaseModel):
     location: str = Field(default="", max_length=60)
     notes: str = Field(default="", max_length=2000)
     department_id: int | None = None
+    category: AssetCategory = "training_aid"
+    condition: Literal["good", "fair", "poor"] = "good"
+    storage_id: int | None = None
 
 
 class ItemPatch(BaseModel):
@@ -160,6 +168,9 @@ class ItemPatch(BaseModel):
     location: str | None = Field(default=None, max_length=60)
     notes: str | None = Field(default=None, max_length=2000)
     department_id: int | None = None
+    category: AssetCategory | None = None
+    condition: Literal["good", "fair", "poor"] | None = None
+    storage_id: int | None = None
 
 
 class ItemOut(Out):
@@ -171,6 +182,9 @@ class ItemOut(Out):
     notes: str
     department_id: int | None = None
     created_at: datetime
+    category: str = "training_aid"
+    condition: str = "good"
+    storage_id: int | None = None
 
 
 class CheckItem(BaseModel):

@@ -233,7 +233,8 @@ try {
     await shot("09-rain");
     await sel("#wx", "clear");
     await sel("#env", "plain");
-    check("switch to plain ground", await page.evaluate(() => TacSim.world.id === "plain" && !TacSim.scene.getObjectByName("env-village").visible));
+    // Phase 3: switching unloads the previous environment (it used to be hidden and kept in memory)
+    check("switch to plain ground", await page.evaluate(() => TacSim.world.id === "plain" && !TacSim.scene.getObjectByName("env-village")));
     await sel("#env", "village");
     check("switch back to village", await page.evaluate(() => TacSim.world.id === "village" && TacSim.scene.getObjectByName("env-village").visible));
   }

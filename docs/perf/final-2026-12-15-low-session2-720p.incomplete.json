@@ -1,0 +1,604 @@
+{
+  "machine": {
+    "date": "2026-12-15T16:45:11.722Z",
+    "platform": "win32",
+    "node": "v25.2.0",
+    "onMains": true,
+    "batteryStatus": "2",
+    "batteryPercent": "100",
+    "powerPlan": "Balanced",
+    "gpuDriver": "31.0.101.2121",
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "ramGB": 7.9,
+    "otherChromeAtStart": {
+      "processes": 0,
+      "privateMB": 0
+    },
+    "chrome": "158.0.8127.108"
+  },
+  "comparable": true,
+  "settings": {
+    "tier": "low",
+    "runs": 3,
+    "uncapped": true,
+    "pinnedResolution": true,
+    "seed": 1,
+    "weather": "clear",
+    "time": "09:00",
+    "environment": "village",
+    "loadGate": {
+      "maxOtherCpu": 25,
+      "maxOtherGpu": 15,
+      "minFreeMBBefore": 1600,
+      "minFreeMBDuring": 256,
+      "maxOtherCpuRiseWhileMeasuring": 15,
+      "maxPageInPerS": 100,
+      "idleWaitS": 180,
+      "method": "Windows performance counters, own processes excluded"
+    },
+    "consistency": {
+      "maxSpreadPct": 25,
+      "orMs": 2
+    }
+  },
+  "discarded": [
+    {
+      "size": "1280x720",
+      "attempt": 1,
+      "reason": "machine busy during armoury (measured twice): other programs rose to 33% CPU (10% before the run, allowed +15); busiest other programs: svchost 24%, system 2%, explorer 1%, dock_64 1%"
+    },
+    {
+      "size": "1280x720",
+      "attempt": 2,
+      "reason": "machine busy during moving targets (measured twice): paging 825 pages/s from disk (limit 100); busiest other programs: svchost 6%, dock_64 1%, syntpenh 1%, system 1%, msedgewebview2 1%"
+    },
+    {
+      "size": "1280x720",
+      "attempt": 3,
+      "reason": "machine busy during bench drill (measured twice): other programs rose to 27% CPU (2% before the run, allowed +15); busiest other programs: svchost 7%, widgetservice 4%, dwm 3%, system 3%, apphelpercap 2%"
+    }
+  ],
+  "errors": [
+    "1280x720: only 2 of 3 runs were valid (see discarded)"
+  ],
+  "budgets": {
+    "medianMs": 20,
+    "p90Ms": 33.4,
+    "drawCalls": 250,
+    "triangles": 500000,
+    "startupMs": 8000,
+    "distMB": 12
+  },
+  "distMB": 10.8,
+  "sizes": {
+    "1280x720": {
+      "gpu": "ANGLE (Intel, Intel(R) HD Graphics 620 (0x00005916) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "runs": [
+        {
+          "scenes": {
+            "armoury": {
+              "load": {
+                "otherCpu": 8,
+                "ownCpu": 44,
+                "unattributedCpu": 27,
+                "camsvcCpu": 0,
+                "otherGpu": 2,
+                "freeMB": 2146,
+                "pageInPerS": 0,
+                "top": [
+                  "audiodg 2%",
+                  "grep 1%",
+                  "fdm 1%",
+                  "rainmeter 1%",
+                  "system 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 303,
+              "medianMs": 13.5,
+              "p90Ms": 31.6,
+              "p99Ms": 36.3,
+              "worstMs": 92.8,
+              "fps": 74,
+              "callsMedian": 113,
+              "callsMax": 113,
+              "trisMedian": 205222,
+              "trisMax": 205222,
+              "minScale": 1
+            },
+            "standing targets": {
+              "load": {
+                "otherCpu": 7,
+                "ownCpu": 48,
+                "unattributedCpu": 29,
+                "camsvcCpu": 0,
+                "otherGpu": 5,
+                "freeMB": 2125,
+                "pageInPerS": 0,
+                "top": [
+                  "audiodg 1%",
+                  "system 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 303,
+              "medianMs": 14.9,
+              "p90Ms": 31.8,
+              "p99Ms": 40,
+              "worstMs": 66.3,
+              "fps": 67,
+              "callsMedian": 170,
+              "callsMax": 170,
+              "trisMedian": 188950,
+              "trisMax": 188950,
+              "minScale": 1
+            },
+            "moving targets": {
+              "load": {
+                "otherCpu": 7,
+                "ownCpu": 48,
+                "unattributedCpu": 30,
+                "camsvcCpu": 0,
+                "otherGpu": 3,
+                "freeMB": 2125,
+                "pageInPerS": 0,
+                "top": [
+                  "audiodg 2%",
+                  "grep 1%"
+                ],
+                "samples": 5,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 317,
+              "medianMs": 14.5,
+              "p90Ms": 29,
+              "p99Ms": 36.2,
+              "worstMs": 84.8,
+              "fps": 69,
+              "callsMedian": 170,
+              "callsMax": 170,
+              "trisMedian": 188950,
+              "trisMax": 188950,
+              "minScale": 1
+            },
+            "bench drill": {
+              "load": {
+                "otherCpu": 18,
+                "ownCpu": 44,
+                "unattributedCpu": 27,
+                "camsvcCpu": 0,
+                "otherGpu": 3,
+                "freeMB": 2118,
+                "pageInPerS": 0,
+                "top": [
+                  "networkcap 8%",
+                  "svchost 2%",
+                  "audiodg 2%",
+                  "rainmeter 1%",
+                  "system 1%"
+                ],
+                "samples": 5,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 265,
+              "medianMs": 16.2,
+              "p90Ms": 33.5,
+              "p99Ms": 45.2,
+              "worstMs": 67.8,
+              "fps": 62,
+              "callsMedian": 151,
+              "callsMax": 151,
+              "trisMedian": 185626,
+              "trisMax": 185626,
+              "minScale": 1
+            },
+            "FIBUA, moving through the town": {
+              "load": {
+                "otherCpu": 9,
+                "ownCpu": 34,
+                "unattributedCpu": 34,
+                "camsvcCpu": 0,
+                "otherGpu": 1,
+                "freeMB": 2023,
+                "pageInPerS": 0,
+                "top": [
+                  "grep 2%",
+                  "audiodg 2%",
+                  "system 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 166,
+              "medianMs": 26.9,
+              "p90Ms": 43.9,
+              "p99Ms": 52,
+              "worstMs": 52.8,
+              "fps": 37,
+              "callsMedian": 214,
+              "callsMax": 227,
+              "trisMedian": 356850,
+              "trisMax": 388400,
+              "minScale": 1
+            },
+            "equipment viewer": {
+              "load": {
+                "otherCpu": 9,
+                "ownCpu": 44,
+                "unattributedCpu": 37,
+                "camsvcCpu": 0,
+                "otherGpu": 3,
+                "freeMB": 2018,
+                "pageInPerS": 0,
+                "top": [
+                  "system 2%",
+                  "grep 2%",
+                  "audiodg 2%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 815,
+              "medianMs": 5.9,
+              "p90Ms": 7.6,
+              "p99Ms": 9.6,
+              "worstMs": 12.9,
+              "fps": 169,
+              "callsMedian": 45,
+              "callsMax": 45,
+              "trisMedian": 4508,
+              "trisMax": 4508,
+              "minScale": 1
+            }
+          },
+          "load": {
+            "beforeRun": {
+              "ok": true,
+              "otherCpu": 12,
+              "ownCpu": 2,
+              "unattributedCpu": 8,
+              "camsvcCpu": 0,
+              "otherGpu": 1,
+              "freeMB": 2581,
+              "pageInPerS": 0,
+              "top": [
+                "msmpeng 3%",
+                "system 3%",
+                "svchost 1%"
+              ],
+              "samples": 2,
+              "skippedSamples": 0,
+              "waitedS": 13
+            },
+            "startup": {
+              "otherCpu": 12,
+              "ownCpu": 39,
+              "unattributedCpu": 21,
+              "camsvcCpu": 0,
+              "otherGpu": 1,
+              "freeMB": 2133,
+              "pageInPerS": 4,
+              "top": [
+                "python 3%",
+                "system 2%",
+                "networkcap 2%",
+                "msmpeng 1%"
+              ],
+              "samples": 4,
+              "skippedSamples": 0
+            }
+          },
+          "startupMs": 5915,
+          "startupSeededMs": 29002,
+          "tier": "low",
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 620 (0x00005916) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "pixels": "1280x720",
+          "session": {
+            "afterRound1": {
+              "g": 219,
+              "t": 47,
+              "heapMB": 54
+            },
+            "afterRound7": {
+              "g": 219,
+              "t": 47,
+              "heapMB": 88
+            }
+          }
+        },
+        {
+          "scenes": {
+            "armoury": {
+              "load": {
+                "otherCpu": 5,
+                "ownCpu": 45,
+                "unattributedCpu": 31,
+                "camsvcCpu": 0,
+                "otherGpu": 1,
+                "freeMB": 2143,
+                "pageInPerS": 0,
+                "top": [
+                  "grep 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 346,
+              "medianMs": 12.6,
+              "p90Ms": 27.5,
+              "p99Ms": 38.9,
+              "worstMs": 80.9,
+              "fps": 79,
+              "callsMedian": 113,
+              "callsMax": 113,
+              "trisMedian": 205222,
+              "trisMax": 205222,
+              "minScale": 1
+            },
+            "standing targets": {
+              "load": {
+                "otherCpu": 11,
+                "ownCpu": 47,
+                "unattributedCpu": 29,
+                "camsvcCpu": 0,
+                "otherGpu": 3,
+                "freeMB": 2182,
+                "pageInPerS": 0,
+                "top": [
+                  "networkcap 5%",
+                  "grep 1%",
+                  "system 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 295,
+              "medianMs": 15.1,
+              "p90Ms": 32.1,
+              "p99Ms": 45.8,
+              "worstMs": 83.8,
+              "fps": 66,
+              "callsMedian": 170,
+              "callsMax": 170,
+              "trisMedian": 188950,
+              "trisMax": 188950,
+              "minScale": 1
+            },
+            "moving targets": {
+              "load": {
+                "otherCpu": 6,
+                "ownCpu": 47,
+                "unattributedCpu": 30,
+                "camsvcCpu": 0,
+                "otherGpu": 4,
+                "freeMB": 2183,
+                "pageInPerS": 0,
+                "top": [
+                  "system 1%",
+                  "grep 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 309,
+              "medianMs": 14.4,
+              "p90Ms": 30.7,
+              "p99Ms": 40.9,
+              "worstMs": 90,
+              "fps": 69,
+              "callsMedian": 170,
+              "callsMax": 170,
+              "trisMedian": 188950,
+              "trisMax": 188950,
+              "minScale": 1
+            },
+            "bench drill": {
+              "load": {
+                "otherCpu": 8,
+                "ownCpu": 45,
+                "unattributedCpu": 27,
+                "camsvcCpu": 0,
+                "otherGpu": 2,
+                "freeMB": 2186,
+                "pageInPerS": 0,
+                "top": [
+                  "system 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 261,
+              "medianMs": 17.4,
+              "p90Ms": 33.4,
+              "p99Ms": 47,
+              "worstMs": 65.8,
+              "fps": 57,
+              "callsMedian": 151,
+              "callsMax": 151,
+              "trisMedian": 185626,
+              "trisMax": 185626,
+              "minScale": 1
+            },
+            "FIBUA, moving through the town": {
+              "load": {
+                "otherCpu": 8,
+                "ownCpu": 32,
+                "unattributedCpu": 36,
+                "camsvcCpu": 0,
+                "otherGpu": 2,
+                "freeMB": 2125,
+                "pageInPerS": 0,
+                "top": [
+                  "system 2%",
+                  "grep 1%",
+                  "csrss 1%",
+                  "rainmeter 1%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 168,
+              "medianMs": 27.8,
+              "p90Ms": 41,
+              "p99Ms": 52.9,
+              "worstMs": 54.4,
+              "fps": 36,
+              "callsMedian": 214,
+              "callsMax": 227,
+              "trisMedian": 354716,
+              "trisMax": 388400,
+              "minScale": 1
+            },
+            "equipment viewer": {
+              "load": {
+                "otherCpu": 18,
+                "ownCpu": 41,
+                "unattributedCpu": 38,
+                "camsvcCpu": 0,
+                "otherGpu": 6,
+                "freeMB": 2117,
+                "pageInPerS": 0,
+                "top": [
+                  "svchost 8%",
+                  "system 2%",
+                  "gamingservices 2%"
+                ],
+                "samples": 4,
+                "skippedSamples": 0
+              },
+              "measuredAgain": false,
+              "frames": 854,
+              "medianMs": 5.7,
+              "p90Ms": 7,
+              "p99Ms": 8.7,
+              "worstMs": 12.3,
+              "fps": 175,
+              "callsMedian": 45,
+              "callsMax": 45,
+              "trisMedian": 4508,
+              "trisMax": 4508,
+              "minScale": 1
+            }
+          },
+          "load": {
+            "beforeRun": {
+              "ok": true,
+              "otherCpu": 7,
+              "ownCpu": 2,
+              "unattributedCpu": 0,
+              "camsvcCpu": 0,
+              "otherGpu": 1,
+              "freeMB": 2617,
+              "pageInPerS": 0,
+              "top": [
+                "system 5%",
+                "rainmeter 1%"
+              ],
+              "samples": 2,
+              "skippedSamples": 0,
+              "waitedS": 4
+            },
+            "startup": {
+              "otherCpu": 8,
+              "ownCpu": 37,
+              "unattributedCpu": 25,
+              "camsvcCpu": 0,
+              "otherGpu": 3,
+              "freeMB": 2201,
+              "pageInPerS": 4,
+              "top": [
+                "python 3%",
+                "system 3%"
+              ],
+              "samples": 4,
+              "skippedSamples": 0
+            }
+          },
+          "startupMs": 4748,
+          "startupSeededMs": 23498,
+          "tier": "low",
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 620 (0x00005916) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "pixels": "1280x720"
+        }
+      ],
+      "summary": {
+        "armoury": {
+          "medianMs": 13.5,
+          "medianSpreadMs": 0.9,
+          "spreadPct": 7,
+          "fps": 74,
+          "p90Ms": 31.6,
+          "callsMax": 113,
+          "trisMax": 205222,
+          "minScale": 1
+        },
+        "standing targets": {
+          "medianMs": 15.1,
+          "medianSpreadMs": 0.2,
+          "spreadPct": 1,
+          "fps": 66,
+          "p90Ms": 32.1,
+          "callsMax": 170,
+          "trisMax": 188950,
+          "minScale": 1
+        },
+        "moving targets": {
+          "medianMs": 14.5,
+          "medianSpreadMs": 0.1,
+          "spreadPct": 1,
+          "fps": 69,
+          "p90Ms": 30.7,
+          "callsMax": 170,
+          "trisMax": 188950,
+          "minScale": 1
+        },
+        "bench drill": {
+          "medianMs": 17.4,
+          "medianSpreadMs": 1.2,
+          "spreadPct": 7,
+          "fps": 57,
+          "p90Ms": 33.5,
+          "callsMax": 151,
+          "trisMax": 185626,
+          "minScale": 1
+        },
+        "FIBUA, moving through the town": {
+          "medianMs": 27.8,
+          "medianSpreadMs": 0.9,
+          "spreadPct": 3,
+          "fps": 36,
+          "p90Ms": 43.9,
+          "callsMax": 227,
+          "trisMax": 388400,
+          "minScale": 1
+        },
+        "equipment viewer": {
+          "medianMs": 5.9,
+          "medianSpreadMs": 0.2,
+          "spreadPct": 3,
+          "fps": 169,
+          "p90Ms": 7.6,
+          "callsMax": 45,
+          "trisMax": 4508,
+          "minScale": 1
+        }
+      }
+    }
+  },
+  "passed": 20,
+  "checks": 23,
+  "complete": false
+}

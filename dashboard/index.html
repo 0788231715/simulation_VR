@@ -7,10 +7,19 @@
 <header>
   <h1>TacSim Dashboard</h1>
   <span class="tag">Simulated training environments only</span>
+  <input id="search" type="search" placeholder="Search records" aria-label="Search records" maxlength="80" hidden>
   <span id="who"></span>
+  <button id="themeBtn" class="ghost" type="button" aria-pressed="false">Light theme</button>
+  <span id="device" class="tag" hidden></span>
+  <button id="inboxBtn" class="ghost" hidden>Inbox</button>
   <button id="pwBtn" class="ghost" hidden>Change password</button>
   <button id="outBtn" class="ghost" hidden>Log out</button>
 </header>
+<div id="alertBar" role="alert" hidden></div>
+<div id="searchOut" role="region" aria-label="Search results" hidden></div>
+<div id="busy" role="progressbar" aria-label="Loading" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="tip" hidden></div>
 
 <section id="login" hidden>
   <form id="loginForm" class="card narrow">
@@ -24,6 +33,7 @@
 </section>
 
 <nav id="tabs" hidden>
+  <button data-tab="overview">Overview</button>
   <button data-tab="results">Results</button>
   <button data-tab="trainees" data-perm="trainees.read">Trainees</button>
   <button data-tab="exercises" data-perm="exercises.manage">Exercises</button>
@@ -32,9 +42,11 @@
   <button data-tab="catalogue" data-perm="catalogue.read">Catalogue</button>
   <button data-tab="org" data-perm="departments.read">Departments &amp; roles</button>
   <button data-tab="audit" data-perm="audit.read">Audit log</button>
+  <span id="modTabs"></span>
 </nav>
 
 <main>
+<section id="overview" class="tab" hidden aria-live="polite"></section>
 <section id="results" class="tab" hidden>
   <div class="row">
     <input id="f" placeholder="Filter by name" aria-label="Filter by name" data-perm="results.read_all">
@@ -64,8 +76,8 @@
     <div class="row">
       <label>Title <input id="et" required maxlength="100"></label>
       <label>Date <input id="ed" type="date"></label>
-      <label>Environment <select id="ee"><option value="village">Rural hillside village (fictional)</option><option value="plain">Plain training ground</option></select></label>
-      <label>Weather <select id="ew"><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Morning mist</option><option value="rain">Rain</option></select></label>
+      <label>Environment <select id="ee"><option value="village">Rural hillside village (fictional)</option><option value="jungle">Rainforest valley (fictional)</option><option value="urban">District town (fictional)</option><option value="desert">Arid basin waystation (fictional)</option><option value="plain">Plain training ground</option></select></label>
+      <label>Weather <select id="ew"><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="mist">Morning mist</option><option value="rain">Rain</option><option value="storm">Storm</option><option value="dust">Dust haze</option><option value="variable">Variable (changes by itself)</option></select></label>
       <label>Time <select id="eh"><option value="dawn">Dawn</option><option value="morning" selected>Morning</option><option value="midday">Midday</option><option value="afternoon">Afternoon</option><option value="dusk">Dusk</option><option value="night">Night</option><option value="live">Live cycle</option></select></label>
     </div>
     <fieldset class="row" id="ea"><legend>Activities</legend></fieldset>
@@ -91,10 +103,12 @@
     <select id="qk" aria-label="Kind"><option value="ak47">AK-47 (inert training model)</option><option value="smg">SMG (inert training model)</option><option value="faz">FAZ (inert training model)</option><option value="mmg">MMG (inert training model)</option><option value="mortar">81 mm mortar (inert training model)</option><option value="other">Other training aid</option></select>
     <input id="ql" placeholder="Inventory number" required maxlength="60" aria-label="Inventory number">
     <input id="qloc" placeholder="Location" maxlength="60" aria-label="Location">
+    <select id="qc" aria-label="Category"></select>
+    <select id="qcond" aria-label="Condition"></select>
     <select id="qd" class="dept" aria-label="Department" data-perm="departments.read"></select>
     <button type="submit">Add item</button><span class="err" id="qerr" role="alert"></span>
   </form>
-  <table><thead><tr><th>Inventory no.</th><th>Kind</th><th>Status</th><th>Location</th><th>Department</th><th></th></tr></thead><tbody id="qtb"></tbody></table>
+  <table><thead><tr><th>Inventory no.</th><th>Kind</th><th>Category</th><th>Status</th><th>Condition</th><th>Location</th><th>Department</th><th></th></tr></thead><tbody id="qtb"></tbody></table>
   <div id="qdetail" class="card" hidden>
     <h2 id="qdTitle"></h2>
     <div class="cols" data-perm="equipment.manage">
@@ -154,7 +168,7 @@
     <button type="submit">Add department</button><span class="err" id="derr" role="alert"></span>
   </form>
   <table><thead><tr><th>Name</th><th>Code</th><th>Part of</th><th>Active</th><th></th></tr></thead><tbody id="dtb"></tbody></table>
-  <h2 style="margin-top:24px">Roles</h2>
+  <h2 class="spaced">Roles</h2>
   <p class="muted">Built-in roles cannot be changed. A custom role can limit some permissions to the holder's own department.</p>
   <table><thead><tr><th>Role</th><th>Accounts</th><th>Permissions</th><th></th></tr></thead><tbody id="rtb"></tbody></table>
   <form id="rForm" class="card" data-perm="roles.manage">
@@ -202,5 +216,25 @@
   <div class="row"><button id="cdSave" value="save">Save</button><button value="cancel" class="ghost" formnovalidate>Cancel</button></div>
   <p class="err" id="cdErr" role="alert"></p>
 </form></dialog>
+<section id="module" class="tab" hidden></section>
+<dialog id="rDlg"><form method="dialog">
+  <h2 id="rTitle"></h2><div id="rBody" class="form"></div>
+  <p class="err" id="rErr" role="alert"></p>
+  <div class="row"><button id="rSave">Save</button><button value="cancel" formnovalidate class="ghost">Close</button></div>
+</form></dialog>
+<dialog id="iDlg"><form method="dialog">
+  <h2 id="iTitle"></h2><div id="iBody" class="form"></div>
+  <p class="err" id="iErr" role="alert"></p>
+  <div class="row"><button id="iSave">Save</button><button value="cancel" formnovalidate class="ghost">Close</button></div>
+</form></dialog>
 <script src="app.js"></script>
+<script src="records.js"></script>
+<script src="training.js"></script>
+<script src="personnel.js"></script>
+<script src="logistics.js"></script>
+<script src="support.js"></script>
+<script src="humanitarian.js"></script>
+<script src="comms.js"></script>
+<script src="analytics.js"></script>
+<script src="overview.js"></script>
 </body></html>

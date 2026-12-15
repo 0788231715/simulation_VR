@@ -1,0 +1,2 @@
+# Optional: AI-assisted report drafting (TACSIM_AI_ENABLED=true). The platform works without it.
+anthropic

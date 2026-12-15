@@ -1,5 +1,6 @@
 // HUD (bottom left) and task panel (top) text.
 import { st, $, name } from "../core/state.js";
+import { exploreTask } from "../modes/explore.js";
 import { POS } from "../data/weapons.js";
 import { groups } from "../render/scene.js";
 import { fibua } from "../modes/fibua.js";
@@ -18,6 +19,7 @@ export function hud() {
 }
 
 export function task() {
+  if (st.mode === "explore") return exploreTask();
   const t = $("task"), w = st.w, n = w.parts.length; let h = "";
   if (groups.range.visible && st.mode !== "test" && st.mode !== "fibua") { t.style.display = "none"; return; }
   t.style.display = "block";

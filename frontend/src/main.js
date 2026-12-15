@@ -10,18 +10,22 @@ import { updateBench, partUnder, neededPart } from "./modes/drills.js";
 import { viewer } from "./equipment/viewer.js";
 import { focus } from "./input/focus.js";
 import { fibua } from "./modes/fibua.js";
+import { explore } from "./modes/explore.js";
 import { setMode } from "./modes/router.js";
 import { TacAPI } from "./net/api.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
 import { initQuality, quality, saveQualityChoice, dynRes } from "./render/quality.js";
 import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups, setWeather, weather, daylight } from "./render/environment.js";
-import { setEnvironment, savedEnvironment, world } from "./world/environmentManager.js";
+import { setEnvironment, selectEnvironment, savedEnvironment, world, environments, buildEnvironmentPanel, updateWorld } from "./world/environmentManager.js";
 import { populate, updateVillagers, villagers } from "./world/villagers.js";
+import { population } from "./characters/population.js";
+import { conditions } from "./world/conditions.js";
+import { setLamps, nightLightState } from "./render/nightLights.js";
 import { Vector3 } from "three";
 const eye = new Vector3();   // camera position, for villager detail
 import { wind } from "./world/vegetation.js";
-import { setTerrainQuality } from "./world/terrain.js";
+import { setTerrainQuality, terrainWet } from "./world/terrain.js";
 import { setAnisotropy } from "./world/materials.js";
 import { startAmbience, setAmbience, updateAmbience } from "./core/ambience.js";
 import { assets } from "./assets/assetManager.js";
@@ -38,7 +42,7 @@ initQuality(renderer);
 $("qual").value = quality.choice;
 $("qual").options[0].text = "Auto (" + quality.settings.label + ")";
 setTimeOfDay(TIMES.morning);
-const applyAllQuality = () => { applyQuality(); setTerrainQuality(quality.tier); setAnisotropy(quality.settings.anisotropy); };
+const applyAllQuality = () => { applyQuality(); setTerrainQuality(quality.tier); setAnisotropy(quality.settings.anisotropy); if (world.env) setLamps(world.env.lamps); };
 applyQuality();
 $("qual").onchange = e => { saveQualityChoice(e.target.value); applyAllQuality(); e.target.blur(); };
 $("tod").onchange = e => {
@@ -47,18 +51,29 @@ $("tod").onchange = e => {
   clockT = 0; e.target.blur();
 };
 $("perf").onchange = e => showStats(e.target.checked);
-$("wx").onchange = e => { setWeather(e.target.value); e.target.blur(); };
+$("wx").onchange = e => { conditions.select(e.target.value); e.target.blur(); };
+$("tspeed").onchange = e => { clockState.speed = +e.target.value / 3600; e.target.blur(); };
+$("condSave").onclick = () => { conditions.autosave(); $("condMsg").textContent = "Conditions saved for " + world.env.info.name + "."; };
+$("condLoad").onclick = () => { $("condMsg").textContent = conditions.restore() ? "Saved conditions restored." : "No saved conditions for this environment."; };
 $("amb").onchange = e => { setAmbience(e.target.checked); if (e.target.checked) startAmbience(); };
+// The environment list comes from the engine, so every defined environment is offered
+$("env").replaceChildren(...environments().map(i => Object.assign(document.createElement("option"), { value: i.id, textContent: i.name })));
 $("env").value = savedEnvironment();
 setEnvironment($("env").value);
 // Villagers come after the environment (they need the character files; without them the village stays empty).
 const addVillagers = () => populate(world.group).catch(e => console.warn("TacSim: villagers not loaded.", e));
 addVillagers();
 applyAllQuality();
-$("env").onchange = e => {
-  setEnvironment(e.target.value); e.target.blur(); addVillagers();
+async function chooseEnvironment(id) {
+  await selectEnvironment(id); addVillagers();
+  if (st.mode === "explore") setMode("explore");   // start again in the new environment
   if (st.mode === "fibua") setMode("fibua");   // rebuild the town in the new style
-};
+}
+$("env").onchange = e => { e.target.blur(); chooseEnvironment(e.target.value); };
+buildEnvironmentPanel(chooseEnvironment);
+$("envBtn").onclick = () => { $("envPanel").hidden = false; $("envClose").focus(); };
+$("envClose").onclick = () => { $("envPanel").hidden = true; $("envBtn").focus(); };
+$("envPanel").addEventListener("keydown", e => { if (e.key === "Escape") $("envClose").click(); });
 // Planned exercise (Phase 6): if the name typed matches a trainee assigned to an open exercise, use the
 // instructor's environment, weather and time of day. The trainee can still change them afterwards.
 const ACT = { stand: "Standing targets", move: "Moving targets", dis: "Disassemble", asm: "Assemble", test: "Test", fibua: "FIBUA" };
@@ -78,6 +93,15 @@ async function checkExercise() {
   row.textContent = "Exercise: " + ex.title + ". Set by your instructor: " + $("env").selectedOptions[0].text + ", " +
     $("wx").selectedOptions[0].text + ", " + $("tod").selectedOptions[0].text + "." +
     (ex.activities.length ? " Activities: " + ex.activities.map(a => ACT[a] || a).join(", ") + "." : "");
+  // Launched from an approved scenario (Phase 2): show its briefing. Text only, from the server.
+  const b = ex.briefing;
+  if (b) {
+    const add = (label, list) => { if (!list || !list.length) return; const d = document.createElement("div"); d.textContent = label + ": " + list.join("; "); row.appendChild(d); };
+    const h = document.createElement("div"); h.textContent = "Scenario " + b.code + ": " + b.title + " (" + b.duration_min + " min, difficulty " + b.difficulty + "/5)";
+    row.appendChild(h);
+    add("Objectives", b.objectives); add("Safety", b.safety);
+    add("Timed events", (b.events || []).map(e => e.at_min + " min: " + e.text));
+  }
   row.hidden = false;
 }
 $("sn").addEventListener("change", checkExercise);
@@ -109,7 +133,7 @@ renderer.setAnimationLoop(now => {
 
   // Lower the eye height smoothly for kneeling, sitting and prone.
   const th = groups.range.visible ? POS[st.pos].h - 1.6 : 0;
-  rig.position.y += (th - rig.position.y) * Math.min(1, dt * 6);
+  if (st.mode !== "explore") rig.position.y += (th - rig.position.y) * Math.min(1, dt * 6);   // explore follows the ground itself
 
   st.cool -= dt; st.moving = false;
   if (st.mode === "fibua" && !fibua.over) {
@@ -118,6 +142,12 @@ renderer.setAnimationLoop(now => {
     if (vp) { const [a, b] = xrMove(); mx += a; mz += b; }
     fibua.update(dt, mx, mz);
   } else if (st.mode === "fibua") fibua.update(dt, 0, 0);   // mission over: people still finish their animations
+  else if (st.mode === "explore") {
+    let [mx, mz] = keyboardMove();
+    if (gp.pad && !vp) { mx += deadzone(gp.pad.axes[0]); mz += deadzone(gp.pad.axes[1]); }
+    if (vp) { const [a, b] = xrMove(); mx += a; mz += b; }
+    explore.update(dt, mx, mz, keys.ShiftLeft || keys.ShiftRight);
+  }
   if (st.rel > 0) { st.rel -= dt; if (st.rel <= 0) { st.ammo = st.w.mag; hud(); } }
   updateTest(dt);
   if ((keys.Space || gp.B(7) || mouse.firing) && groups.range.visible && st.acked) { cam.getWorldPosition(v1); cam.getWorldDirection(v2); fire(v1, v2); }
@@ -125,16 +155,19 @@ renderer.setAnimationLoop(now => {
   updateBench(dt, t, $("hint").checked);
   focus.update(t);
   updateEnvironment(dt, t);
+  conditions.update(dt);
+  updateWorld(dt, t);
   cam.getWorldPosition(eye); updateVillagers(dt, eye);
   wind.value = t; wind.strength.value = weather.wind;
-  updateAmbience(t, daylight(), weather.wind, weather.rain);
+  updateAmbience(t, daylight(), weather.wind, weather.rain, eye);
   clockT -= dt; if (clockT <= 0) { clockT = .5; $("clock").textContent = "Simulated time " + hhmm(clockState.hours) + " (sun " + Math.round(sunElevation()) + "°)"; }
   renderer.render(scene, cam);
   updateStats(raw);
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, fibua, villagers, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment };
+window.TacSim = { st, rig, cam, fibua, villagers, population, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment, explore,
+  loadEnvironment: chooseEnvironment, envLoading: () => world.loading, environments, conditions, nightLightState, terrainWet };
 
 connectSharedBoard();
 refreshServerBoard();

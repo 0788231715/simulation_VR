@@ -231,6 +231,18 @@ async function oneRun(w, h, withSession, gate) {
   try { return await runIn(ctx, withSession, gate); } finally { await ctx.close(); }
 }
 async function runIn(ctx, withSession, gate) {
+  // Start-up is timed on a plain page first (cold cache, as a user sees it). The seeded Math.random below captures a
+  // stack trace on every call, which is fine while measuring scenes but slows start-up about 3x (124k calls in the
+  // village since Phase 7), so it would measure the test instead of the trainer.
+  const plain = await ctx.newPage();
+  await plain.addInitScript(t => { try { localStorage.setItem("tacsim_quality", t); localStorage.setItem("tacsim_environment", "village"); } catch (e) { /* */ } }, TIER);
+  const p0 = Date.now();
+  const lp = await otherLoad(async () => {
+    await plain.goto(BASE, { waitUntil: "load", timeout: 60000 });
+    await plain.waitForFunction(() => window.TacSim && TacSim.renderer.info.render.frame > 10, null, { timeout: 60000 });
+  });
+  const startupMs = Date.now() - p0;
+  await plain.close();
   const page = await ctx.newPage();
   await page.addInitScript(([t, seed]) => {
     try { localStorage.setItem("tacsim_quality", t); localStorage.setItem("tacsim_environment", "village"); } catch (e) { /* */ }
@@ -259,12 +271,13 @@ async function runIn(ctx, withSession, gate) {
   const run = { scenes: {}, load: { beforeRun: gate } };
   const t0 = Date.now();
   const ls = await otherLoad(async () => {
-    await page.goto(BASE, { waitUntil: "load" });
-    await page.waitForFunction(() => window.TacSim && TacSim.renderer.info.render.frame > 10, null, { timeout: 30000 });
+    await page.goto(BASE, { waitUntil: "load", timeout: 120000 });   // the seeding makes this load slow (see above)
+    await page.waitForFunction(() => window.TacSim && TacSim.renderer.info.render.frame > 10, null, { timeout: 120000 });
   });
-  run.startupMs = Date.now() - t0;
-  run.load.startup = loadInfo(ls);
-  if (LOAD_GATE && busyReasons(ls, "startup", gate).length) throw new Error("machine busy during start-up: " + busyReasons(ls, "startup", gate).join("; "));
+  run.startupMs = startupMs;
+  run.startupSeededMs = Date.now() - t0;   // the seeded page (warm cache, slowed by the seeding): information only
+  run.load.startup = loadInfo(lp);
+  if (LOAD_GATE && busyReasons(lp, "startup", gate).length) throw new Error("machine busy during start-up: " + busyReasons(lp, "startup", gate).join("; "));
   await page.click("#ok"); await wait(500);
   run.tier = await S("TacSim.quality.tier");
   run.gpu = await S(`(() => { const gl = TacSim.renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })()`);

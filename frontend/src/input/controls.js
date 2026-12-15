@@ -1,5 +1,6 @@
 // Keyboard, mouse (with pointer lock for aiming on the range) and gamepad.
 import { st, keys, $ } from "../core/state.js";
+import { explore } from "../modes/explore.js";
 import { snd } from "../core/audio.js";
 import { POS, WEAPONS } from "../data/weapons.js";
 import { renderer, cam, groups, raycaster, v1, v2, setFov } from "../render/scene.js";
@@ -39,6 +40,7 @@ export function setupControls() {
     keys[e.code] = true;
     if (viewer.open) { if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault(); return; }   // the viewer has its own keys
     if (e.code === "KeyV" && !renderer.xr.isPresenting) { viewer.show(st.held); return; }
+    if (e.code === "KeyE" && st.mode === "explore") { explore.use(); return; }
     if (e.code === "KeyQ" || e.code === "KeyE") focus.move(e.code === "KeyQ" ? -1 : 1);
     if ((e.code === "Enter" || e.code === "NumpadEnter") && focus.choose()) e.preventDefault();
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
@@ -56,6 +58,10 @@ export function setupControls() {
 
   canvas.addEventListener("pointerdown", e => {
     snd(1, .01);
+    if (st.mode === "explore") {   // exploring: the first click captures the mouse for looking around (nothing is fired)
+      if (!locked() && !renderer.xr.isPresenting && st.acked) canvas.requestPointerLock?.()?.catch?.(() => {});
+      return;
+    }
     if (groups.range.visible) {
       // On the range the shot goes through the crosshair. The first click also captures the mouse for aiming.
       if (!locked() && !renderer.xr.isPresenting && st.acked) canvas.requestPointerLock?.()?.catch?.(() => {});
@@ -69,7 +75,7 @@ export function setupControls() {
   addEventListener("pointerup", e => { if (e.button === 0) mouse.firing = false; });
   document.addEventListener("pointerlockchange", () => { if (!locked()) mouse.firing = false; });
   document.addEventListener("mousemove", e => {
-    if (!locked() || !groups.range.visible) return;
+    if (!locked() || !(groups.range.visible || st.mode === "explore")) return;
     const k = MOUSE_SENS * (cam.fov / 70) * (keys.KeyC ? .25 : 1);
     st.yaw -= e.movementX * k;
     st.pitch = Math.max(-.7, Math.min(.7, st.pitch - e.movementY * k));

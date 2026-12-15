@@ -9,6 +9,12 @@ from app.auth.security import hash_password
 PASSWORD = "correct horse battery"
 
 
+def migration_head() -> str:
+    """The newest migration revision (file names start with it)."""
+    from pathlib import Path
+    return sorted(p.name[:4] for p in (Path(__file__).resolve().parents[1] / "backend" / "migrations" / "versions").glob("0*.py"))[-1]
+
+
 def db_path() -> str:
     return os.environ["TACSIM_DATABASE_URL"].split(":///", 1)[1]
 

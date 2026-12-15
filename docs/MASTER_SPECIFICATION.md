@@ -7,6 +7,7 @@ TacSim. Nothing here is replaced silently: later specifications are added as new
 |---|---|---|
 | A. Complete RDF-inspired defence institutional platform (current master specification) | 2026-12-14 | Active |
 | B. RDF-oriented military operations, environments and soldier life expansion (original expansion specification) | 2026-12-14 | Active; its requirements remain in force and are included in Part A's scope |
+| C. Master development execution prompt: complete Phases 2–14 (execution rules for Part A's phases) | 2026-12-14 | Active; governs how Parts A and B are built |
 
 Related documents: [EXPANSION_PLAN.md](EXPANSION_PLAN.md) (audit and approved decisions),
 [TECHNICAL_PLAN.md](TECHNICAL_PLAN.md) (technical roadmap and decisions).
@@ -1322,3 +1323,887 @@ Return:
 7. A phased implementation plan.
 
 Wait for my review before beginning implementation.
+
+---
+
+# Part C — TACSIM — MASTER DEVELOPMENT EXECUTION PROMPT
+
+## Complete Phases 2–14 | Build the Integrated Platform Before Final Comprehensive Testing
+
+You are the lead software architect, senior full-stack engineer, simulation engineer, 3D developer, database engineer, AI engineer and QA lead responsible for completing the existing TacSim project.
+
+Your task is to continue developing the existing TacSim codebase through every remaining approved development phase, from Phase 2 to Phase 14.
+
+**Do not restart the project. Do not replace its architecture unnecessarily. Do not stop after producing plans or prototypes. Build the actual integrated working platform.**
+
+---
+
+# 1. PROJECT LOCATION AND EXISTING ARCHITECTURE
+
+Project root:
+
+`C:\Users\Anum\Desktop\TacSim`
+
+Existing technology:
+- Backend: Python, FastAPI, SQLAlchemy, Alembic and SQLite.
+- Frontend: JavaScript, Three.js r187 and Vite.
+- Testing: pytest, Playwright and browser-based tests.
+- Simulation: existing fixed-step, deterministic simulation core.
+- Authentication: existing account and permission architecture.
+- Database: existing TacSim database and migration history.
+
+Before development:
+
+1. Inspect the complete repository.
+2. Read:
+   - `docs/MASTER_SPECIFICATION.md`
+   - `docs/EXPANSION_PLAN.md`
+   - `docs/TECHNICAL_PLAN.md`
+   - `docs/COMPLETION_MATRIX.md`
+   - `docs/perf/README.md`
+   - `README.md`
+3. Inspect existing backend models, API endpoints, migrations, services, frontend modules, simulation core, assets and tests.
+4. Check the current Git branch, latest commit and working-tree status.
+5. Identify all existing implemented functionality.
+6. Identify unfinished work and architectural dependencies.
+
+Preserve all existing work, including Phases 0 and 1.
+
+Do not overwrite, remove or simplify existing functionality merely to make new development easier.
+
+# 2. OVERALL OBJECTIVE
+
+Build TacSim into a comprehensive, integrated institutional training and simulation platform.
+
+It must go beyond a 3D simulator or administrative dashboard.
+
+It should combine:
+
+- Training and education.
+- Personnel management.
+- Institutional administration.
+- Personnel welfare and readiness.
+- Equipment and asset management.
+- Logistics and inventory.
+- Engineering and infrastructure.
+- Medical coordination.
+- Humanitarian assistance.
+- Disaster-response training.
+- Peace-support education.
+- Communications and coordination.
+- Environmental simulation.
+- Scenario management.
+- Performance evaluation.
+- AI-assisted analysis.
+- Reporting and institutional decision support.
+
+The result must be one connected platform rather than unrelated modules.
+
+All scenarios, personnel, facilities, locations, vehicles and equipment must use fictional training data.
+
+Keep the system focused on education, readiness, safety, logistics, institutional management, humanitarian support and general coordination.
+
+Do not implement real-world attack instructions, weapon employment guidance, targeting workflows or sensitive operational procedures.
+
+# 3. DEVELOPMENT EXECUTION RULES
+
+Follow these rules throughout Phases 2–14.
+
+### Build first, comprehensive testing at the end
+
+- Develop phases sequentially.
+- Do not repeatedly interrupt development with lengthy full regression campaigns.
+- Use lightweight checks when necessary to prevent obvious integration failures.
+- Reserve comprehensive testing for Phase 14.
+- Do not disable existing functionality or weaken acceptance criteria to make development appear complete.
+
+### Integration
+
+Every new module must connect to the existing architecture.
+
+For example:
+- Personnel must connect to departments, accounts and permissions.
+- Training must connect to trainees, instructors, courses and assessments.
+- Equipment must connect to inventory, maintenance and assignments.
+- Scenarios must connect to the simulation engine, environment, events and assessments.
+- AI must consume real stored information and explain its results.
+- Dashboards must display actual API and database information.
+
+### Database
+
+- Use Alembic migrations for schema changes.
+- Preserve existing records.
+- Never silently reset or replace the real database.
+- Use test databases for development checks.
+- Record important changes in audit history.
+- Maintain appropriate transaction handling.
+
+### Security
+
+- Enforce authentication and granular permissions.
+- Apply department-level access restrictions where applicable.
+- Validate API input.
+- Protect sensitive records.
+- Keep audit history append-only.
+- Never expose passwords, tokens or secrets.
+- Require independent authorization for important actions.
+
+### Performance
+
+Preserve the established targets:
+
+| Metric | Target |
+|---|---:|
+| Median frame time | ≤20 ms |
+| Total draw calls, including shadow passes | ≤250 |
+| Triangles | ≤500,000 |
+| Trainer build size | ≤12 MB |
+
+Do not weaken these targets.
+
+Use quality tiers suitable for the Intel HD 620 integrated GPU and 8 GB RAM development machine.
+
+Use one environment at a time when appropriate to control memory consumption.
+
+### Git
+
+- Preserve the current Git history.
+- Do not force-push.
+- Do not commit or push without my explicit approval.
+- Do not delete uncommitted work.
+- Keep changes organized and reviewable.
+
+# 4. REMAINING DEVELOPMENT PHASES
+
+Execute the following phases in order.
+
+---
+
+# PHASE 2 — OPERATIONS AND TRAINING SYSTEM
+
+Build the institutional training and operations management foundation.
+
+### Required functionality
+
+1. Training catalogue.
+2. Course management.
+3. Training categories.
+4. Training objectives.
+5. Instructor management.
+6. Trainee enrollment.
+7. Training schedules.
+8. Training facilities.
+9. Training sessions.
+10. Attendance.
+11. Assessment criteria.
+12. Assessment records.
+13. Certificates.
+14. Training history.
+15. Scenario catalogue.
+16. Scenario creation and configuration.
+17. Scenario objectives.
+18. Scenario prerequisites.
+19. Scenario difficulty.
+20. Scenario assignments.
+21. Scenario results.
+22. Instructor review and approval.
+23. Training progress dashboards.
+
+### Assessment engine
+
+Create an assessment engine that supports:
+- Configurable assessment criteria.
+- Objective scoring.
+- Instructor feedback.
+- Completion status.
+- Historical performance.
+- Competency tracking.
+- Explainable results.
+
+Do not generate fake assessment results.
+
+Existing trainer functionality must remain available and become integrated with this system.
+
+Deliverable: a working training and scenario management module connected to the existing TacSim database and simulation engine.
+
+---
+
+# PHASE 3 — ENVIRONMENT ENGINE
+
+Build a reusable environment engine.
+
+The engine must support:
+
+- Environment creation.
+- Environment loading and unloading.
+- Terrain management.
+- Vegetation.
+- Buildings.
+- Roads.
+- Water bodies.
+- Environmental objects.
+- Lighting.
+- Weather.
+- Ambient audio.
+- Collision.
+- Navigation.
+- Environmental zones.
+- Interaction points.
+- Save and restore.
+
+Define a consistent environment interface so different environments can use the same simulation systems.
+
+Ensure that environment loading, unloading and switching properly dispose of unused resources.
+
+---
+
+# PHASE 4 — ENVIRONMENT EXPANSION
+
+Build three genuine 3D environments.
+
+## A. Jungle environment
+
+Include:
+- Dense vegetation.
+- Different tree species.
+- Bushes and undergrowth.
+- Natural terrain.
+- Rocks.
+- Streams.
+- Muddy surfaces.
+- Natural water bodies.
+- Distinct vegetation density.
+- Natural ambient sounds.
+- Environmental lighting.
+
+## B. Urban environment
+
+Include:
+- Streets.
+- Residential buildings.
+- Public buildings.
+- Shops.
+- Roads.
+- Footpaths.
+- Streetlights.
+- Interior spaces where appropriate.
+- Urban environmental objects.
+- Ambient sounds.
+- Different building materials.
+
+## C. Desert environment
+
+Include:
+- Sand terrain.
+- Rocky areas.
+- Dry vegetation.
+- Dunes.
+- Desert structures.
+- Different surface materials.
+- Wind effects.
+- Heat-related environmental conditions.
+- Appropriate lighting and atmosphere.
+
+Each environment must have its own identity.
+
+Do not create three versions of the same flat ground with different textures.
+
+Every environment must contain real geometry, meaningful interaction, distinct materials and functional environmental behavior.
+
+Preserve existing environments and functionality, including FIBUA, ranges, drills, armoury and equipment viewer.
+
+---
+
+# PHASE 5 — ENVIRONMENTAL SIMULATION
+
+Make environmental conditions affect actual simulation state.
+
+Implement:
+
+### Time
+- Day.
+- Night.
+- Sunrise.
+- Sunset.
+- Time progression.
+- Seasonal variations where appropriate.
+
+### Weather
+- Clear.
+- Cloudy.
+- Rain.
+- Fog.
+- Wind.
+- Temperature variation.
+
+### Environmental effects
+- Wet ground.
+- Mud.
+- Flooding.
+- Water levels.
+- Visibility changes.
+- Lighting changes.
+- Environmental temperature.
+- Surface conditions.
+- Ambient sound changes.
+
+Night must use real lighting systems rather than simply applying a dark screen overlay.
+
+Weather must influence the simulation rather than only change the appearance.
+
+Maintain deterministic behavior through the existing simulation core.
+
+---
+
+# PHASE 6 — PERSONNEL AND SOLDIER LIFE MANAGEMENT
+
+Build a complete fictional personnel management system.
+
+### Personnel
+- Personnel profiles.
+- Departments.
+- Institutional roles.
+- Training records.
+- Qualifications.
+- Attendance.
+- Availability.
+- Assignments.
+- Performance history.
+- Administrative records.
+
+### Welfare and daily routines
+- Accommodation.
+- Meals.
+- Hydration.
+- Rest.
+- Fitness.
+- Equipment inspections.
+- Maintenance requests.
+- Welfare reporting.
+- Daily schedules.
+- General readiness records.
+
+### Fitness and readiness
+- Fitness assessment records.
+- Training progression.
+- Readiness history.
+- Training recommendations.
+- Instructor feedback.
+
+Sensitive medical information must have restricted access and must not be displayed in general dashboards.
+
+Use fictional identities only.
+
+---
+
+# PHASE 7 — CHARACTERS AND INTERACTION
+
+Develop the character and interaction systems.
+
+Include:
+- Generic fictional characters.
+- Civilian characters.
+- Training personnel.
+- Instructors.
+- Institutional staff.
+- Humanitarian workers.
+- Medical personnel.
+- Facility staff.
+
+Implement:
+- Character identities.
+- Animation states.
+- Walking.
+- Idle behavior.
+- Basic movement.
+- Collision.
+- Environmental interaction.
+- Schedules.
+- General navigation.
+- Interaction prompts.
+- Character activity status.
+
+Improve character appearance and animation quality while respecting hardware limitations.
+
+Characters must interact with the environment in meaningful ways rather than simply following repetitive fixed paths.
+
+---
+
+# PHASE 8 — EQUIPMENT, ASSETS AND LOGISTICS
+
+Develop a connected logistics management system.
+
+### Equipment
+- Equipment catalogue.
+- Asset identification.
+- Equipment assignment.
+- Equipment condition.
+- Inspection records.
+- Maintenance.
+- Repair history.
+- Availability.
+- Lifecycle tracking.
+
+### Inventory
+- Warehouses.
+- Storage locations.
+- Stock levels.
+- Consumable supplies.
+- Equipment quantities.
+- Requisitions.
+- Transfers.
+- Receipts.
+- Issuance.
+- Returns.
+- Stock adjustments.
+
+### Procurement
+- Suppliers.
+- Purchase requests.
+- Procurement records.
+- Approval workflows.
+- Purchase history.
+- Cost tracking.
+
+### Vehicles
+- Generic fictional vehicles.
+- Vehicle records.
+- Maintenance schedules.
+- Fuel or energy records.
+- Availability.
+- Driver assignments.
+- Transport schedules.
+- Inspection records.
+
+Every stock movement must be recorded permanently.
+
+Important adjustments and requests must require appropriate approval.
+
+---
+
+# PHASE 9 — ENGINEERING, MEDICAL AND DISASTER RESPONSE
+
+Develop institutional support modules.
+
+### Engineering
+- Infrastructure records.
+- Building maintenance.
+- Road and bridge inspection.
+- Water infrastructure.
+- Electricity infrastructure.
+- Drainage.
+- Maintenance requests.
+- Engineering projects.
+- Resource allocation.
+
+### Medical coordination
+- Medical facilities.
+- Medical personnel scheduling.
+- Medical supplies.
+- First-aid education.
+- Emergency incident records.
+- Referral coordination.
+- Transport requests.
+- Medical equipment.
+- Restricted health records.
+
+### Disaster response
+- Flood scenarios.
+- Landslide scenarios.
+- Earthquake scenarios.
+- Fire scenarios.
+- Severe weather.
+- Infrastructure damage.
+- Emergency coordination.
+- Shelter management.
+- Resource allocation.
+- Recovery tracking.
+
+Keep scenarios educational and non-graphic.
+
+---
+
+# PHASE 10 — PEACE SUPPORT AND HUMANITARIAN ASSISTANCE
+
+Develop humanitarian and peace-support training systems.
+
+Include:
+- Civilian protection principles.
+- Community engagement.
+- Humanitarian coordination.
+- Refugee support.
+- Shelter management.
+- Food distribution.
+- Water distribution.
+- Medical assistance coordination.
+- Evacuation coordination.
+- Civil-military cooperation.
+- Community needs assessment.
+- Resource allocation.
+- Humanitarian reporting.
+
+Create interactive training scenarios.
+
+For example:
+
+A fictional region experiences flooding. Participants must assess community needs, coordinate shelter availability, manage supplies, organize medical support and produce a recovery report.
+
+The scenario should have measurable objectives and results.
+
+---
+
+# PHASE 11 — COMMUNICATIONS AND INSTITUTIONAL COORDINATION
+
+Build an integrated communications and workflow system.
+
+Include:
+- Internal announcements.
+- Notifications.
+- Incident reports.
+- Task assignment.
+- Task tracking.
+- Requests.
+- Approval notifications.
+- Emergency coordination.
+- Meeting records.
+- Briefings.
+- Department communication.
+- Message status.
+- Delivery status.
+- Communication history.
+
+Simulate disconnected and delayed communications as educational scenarios.
+
+Ensure users can see relevant task and notification statuses.
+
+---
+
+# PHASE 12 — AI AND ANALYTICS
+
+Develop an explainable AI-assisted analysis system.
+
+AI capabilities should include:
+
+1. Training performance analysis.
+2. Training recommendations.
+3. Equipment maintenance forecasting.
+4. Inventory demand forecasting.
+5. Resource allocation analysis.
+6. Scenario difficulty adjustment.
+7. Anomaly detection.
+8. Incident summarization.
+9. Report generation.
+10. Operational readiness summaries.
+11. Historical trend analysis.
+12. Decision-support explanations.
+
+Important rules:
+
+- Use actual stored information.
+- Do not invent records or statistics.
+- Distinguish measured facts from estimates.
+- Explain the evidence behind recommendations.
+- Keep deterministic calculations separate from AI-generated interpretation.
+- Require human approval for important decisions.
+- Provide useful fallback behavior if AI services are unavailable.
+
+AI must support human decisions rather than automatically authorizing important institutional actions.
+
+---
+
+# PHASE 13 — DASHBOARD AND PLATFORM INTEGRATION
+
+Integrate all modules into one coherent platform.
+
+### Dashboard requirements
+
+- Role-specific dashboards.
+- Department-specific information.
+- Operations overview.
+- Training overview.
+- Personnel overview.
+- Equipment overview.
+- Logistics overview.
+- Engineering overview.
+- Medical coordination.
+- Humanitarian overview.
+- Environmental simulation overview.
+- AI analytics.
+- Notifications.
+- Reports.
+- Maps.
+- Scenario launcher.
+
+### UI requirements
+
+- Dark and light themes.
+- Responsive layouts.
+- Search.
+- Filters.
+- Interactive charts.
+- Configurable widgets.
+- Live updates.
+- Notification center.
+- Accessible navigation.
+- Consistent component design.
+- Clear loading and error states.
+
+All controls must perform real actions.
+
+Do not create buttons that merely look functional.
+
+Every dashboard value must come from actual backend data or clearly identified simulation data.
+
+### Maps
+
+Integrate geographical and institutional maps using fictional locations.
+
+Maps should represent:
+- Facilities.
+- Training environments.
+- Warehouses.
+- Medical facilities.
+- Shelters.
+- Infrastructure.
+- Environmental conditions.
+- Simulation events.
+
+Use fictional map data and do not reproduce restricted real installations.
+
+---
+
+# PHASE 14 — FINAL INTEGRATION, OPTIMIZATION AND COMPREHENSIVE QA
+
+This is the main comprehensive testing phase.
+
+Do not declare the project finished before this phase is complete.
+
+### Backend testing
+- All API endpoints.
+- Authentication.
+- Authorization.
+- Department restrictions.
+- Database integrity.
+- Migrations.
+- Audit history.
+- Events.
+- Validation.
+- Error handling.
+- Approval workflows.
+- Data persistence.
+
+### Frontend testing
+- Dashboard.
+- Navigation.
+- Role-specific access.
+- Forms.
+- Search.
+- Filters.
+- Charts.
+- Maps.
+- Notifications.
+- Dark and light themes.
+- Responsive layouts.
+- Accessibility.
+
+### Simulation testing
+- Environment loading.
+- Environment switching.
+- Terrain.
+- Weather.
+- Day/night.
+- Character behavior.
+- Interactions.
+- Collision.
+- Simulation determinism.
+- Save and restore.
+- Resource disposal.
+
+### Integration testing
+Verify that the modules work together.
+
+Examples:
+- A training session updates trainee records.
+- Assessment results appear in performance history.
+- Equipment issuance updates inventory.
+- Maintenance requests update equipment status.
+- Humanitarian scenarios consume available resources.
+- Notifications reflect actual workflow events.
+- AI analysis uses actual historical records.
+- Audit logs capture important actions.
+
+### Performance testing
+
+Measure:
+- Frame time.
+- Draw calls including shadow passes.
+- Triangle count.
+- Memory use.
+- Startup time.
+- Environment switching.
+- Long-session stability.
+- API response time.
+
+Use the established performance targets without weakening them.
+
+Test on the actual development machine and document its hardware and limitations.
+
+### Security testing
+- Permission enforcement.
+- Privilege escalation prevention.
+- Authentication.
+- Session handling.
+- Input validation.
+- Sensitive record access.
+- Audit immutability.
+- Error information exposure.
+
+### Regression testing
+
+All existing functionality must continue working:
+
+- Armoury.
+- Standing ranges.
+- Moving ranges.
+- Bench drills.
+- Assembly/disassembly drills.
+- FIBUA.
+- Equipment viewer.
+- Keyboard.
+- Mouse.
+- Gamepad.
+- Touch.
+- Existing dashboard.
+- Existing accounts and records.
+
+### Final acceptance
+
+Produce:
+- Complete test report.
+- Performance report.
+- Security review.
+- Integration report.
+- Screenshots.
+- API documentation.
+- Updated README.
+- Updated TECHNICAL_PLAN.
+- Updated MASTER_SPECIFICATION if necessary.
+- Updated COMPLETION_MATRIX.
+- Known limitations.
+- Deployment instructions.
+- User guide.
+
+Every feature must be classified honestly as:
+
+- Not started.
+- In progress.
+- Implemented.
+- Tested.
+- Verified.
+
+A feature must not be marked Verified without supporting evidence.
+
+# 5. DEVELOPMENT ORDER AND MILESTONES
+
+Execute phases sequentially:
+
+Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7 → Phase 8 → Phase 9 → Phase 10 → Phase 11 → Phase 12 → Phase 13 → Phase 14.
+
+Do not skip a phase.
+
+Do not start unrelated later phases while a phase's essential architecture is incomplete.
+
+At the end of each phase:
+
+1. Update the completion matrix.
+2. Update the technical plan.
+3. Document what was implemented.
+4. Document what remains incomplete.
+5. Record new database migrations.
+6. Record integration dependencies.
+7. Perform only essential lightweight checks.
+8. Continue to the next phase.
+
+Do not stop after merely describing what should be built.
+
+Implement the actual functionality.
+
+If a feature requires an external service, paid API, unavailable dataset or hardware device, build the appropriate modular interface and clearly document the dependency. Do not fake successful integration.
+
+# 6. RESOURCE AND HARDWARE CONSTRAINTS
+
+Development machine:
+- Windows 11.
+- Intel Core i5-7300U.
+- Intel HD Graphics 620.
+- 8 GB RAM.
+- Python 3.11 and 3.13 environments available.
+
+Design for this machine.
+
+Use:
+- Efficient geometry.
+- Instancing.
+- Merged meshes where appropriate.
+- Shared materials.
+- Texture reuse.
+- Proper disposal.
+- Level of detail.
+- Quality settings.
+- Efficient API queries.
+- Database indexes.
+- Pagination.
+- Lazy loading.
+
+Avoid:
+- Unnecessary background processes.
+- Repeatedly rebuilding the entire frontend.
+- Keeping all 3D environments loaded simultaneously.
+- Excessive browser memory usage.
+- Unnecessary AI API calls.
+
+# 7. PROJECT MANAGEMENT AND REPORTING
+
+Maintain a development progress report.
+
+For each phase record:
+
+| Field | Description |
+|---|---|
+| Phase | Phase number and name |
+| Status | Not started / In progress / Implemented / Tested / Verified |
+| Backend | Implemented functionality |
+| Frontend | Implemented functionality |
+| Database | Models and migrations |
+| Simulation | 3D and simulation functionality |
+| Integration | Connected modules |
+| Evidence | Files and relevant checks |
+| Remaining | Outstanding work |
+
+At the end of every phase, give a concise report.
+
+Do not repeatedly ask me to approve routine implementation details already covered by the approved specification.
+
+If a major architectural decision is genuinely necessary and not covered by the specification, explain the issue and wait for approval.
+
+# 8. FINAL INSTRUCTION
+
+Start by inspecting the current repository and Git status.
+
+Confirm that Phases 0 and 1 are preserved.
+
+Then execute Phase 2.
+
+Continue through Phase 14 in the approved order.
+
+**The objective is to deliver a complete, integrated, functional TacSim platform, not just documentation, mockups, isolated modules or a collection of unfinished features.**
+
+Keep building until all remaining phases are implemented.
+
+Reserve the comprehensive testing campaign for Phase 14, while performing only the lightweight checks needed to protect the integrity of ongoing development.
+
+Do not commit or push without my explicit approval.
+
+Do not claim completion without evidence.
+
+Your priority is to finish the actual platform.

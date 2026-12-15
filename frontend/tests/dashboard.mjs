@@ -110,7 +110,8 @@ try {
   check("logged out", await page.locator("#login").isVisible() && !(await page.locator("#tabs").isVisible()) && !(await page.locator("#results").isVisible()));
   await page.fill("#lu", traineeUser); await page.fill("#lp", traineePass); await page.click("#loginForm button"); await wait(800);
   const tabs = await page.locator("nav button:visible").allInnerTexts();
-  check("trainee sees only My results and the catalogue", tabs.join() === "My results,Catalogue", tabs.join());
+  // Learning (Phase 10) is open to every account and shows only the account's own lessons and exercises
+  check("trainee sees only Overview, My results, the catalogue, Learning and Communications", tabs.join() === "Overview,My results,Catalogue,Learning,Communications", tabs.join());
   const mine = await rows("#tb");
   check("trainee sees only their own results", mine.length === 1 && mine[0].includes(trainee), mine.length + " rows");
   const forbidden = await page.evaluate(() => fetch("/api/trainees").then(r => r.status));

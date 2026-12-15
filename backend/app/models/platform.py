@@ -56,6 +56,9 @@ class Exercise(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # The scenario this exercise was launched from (Phase 2). No database foreign key (added without rebuilding the
+    # table); the API checks the scenario exists.
+    scenario_id: Mapped[int | None] = mapped_column(Integer, default=None, index=True)
 
 
 class Assignment(Base):
@@ -78,6 +81,10 @@ class EquipmentItem(Base):
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"), default=None, index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Phase 8 (migration 0006, plain ADD COLUMN; the API checks the storage location exists)
+    category: Mapped[str] = mapped_column(String(20), default="training_aid", server_default="training_aid")
+    condition: Mapped[str] = mapped_column(String(10), default="good", server_default="good")   # good | fair | poor
+    storage_id: Mapped[int | None] = mapped_column(Integer, default=None)
 
 
 class Inspection(Base):

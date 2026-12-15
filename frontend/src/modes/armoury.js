@@ -8,6 +8,7 @@ import { label } from "../render/labels.js";
 import { renderer, cam, groups } from "../render/scene.js";
 import { applyShadows } from "../render/environment.js";
 import { clearGroup, disposeTree } from "../render/dispose.js";
+import { mergeByMaterial } from "../render/merge.js";
 
 const rack = groups.rack;
 
@@ -17,8 +18,11 @@ export function buildRack() {
   wall.position.set(0, 1.3, -2.3); rack.add(wall);
   Object.keys(WEAPONS).forEach((id, i) => {
     if (st.held === id) return;
-    const g = gun(id); g.userData.id = id; g.scale.setScalar(id === "mortar" ? .5 : .8); g.rotation.y = Math.PI / 2;
-    g.position.set(-1.25 + (i % 3) * 1.25, 1.55 - Math.floor(i / 3) * .7, -2.2); rack.add(g);
+    const parts = gun(id); parts.scale.setScalar(id === "mortar" ? .5 : .8); parts.rotation.y = Math.PI / 2;
+    parts.position.set(-1.25 + (i % 3) * 1.25, 1.55 - Math.floor(i / 3) * .7, -2.2);
+    // In the rack the parts never move, so each weapon is drawn as one mesh per material (about 5 draws instead of
+    // about 25, in the main and the shadow pass). Taking it builds the full part model.
+    const g = mergeByMaterial(parts); g.userData.id = id; g.userData.groups = true; rack.add(g);
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(.45, .45, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
     g.add(hitBox);
     const l = label((i + 1) + ". " + WEAPONS[id].name, .8, .14);

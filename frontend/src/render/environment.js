@@ -2,6 +2,7 @@
 // The sun follows the real equatorial path for central Rwanda (about 1.95° S): it rises near 06:00 in the east,
 // passes almost overhead at noon and sets near 18:00, with short twilight.
 import * as THREE from "three";
+import { SHADOW_ONLY } from "./layers.js";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { renderer, scene, rig, groups } from "./scene.js";
 import { quality, dynRes } from "./quality.js";
@@ -52,6 +53,7 @@ function buildStars(n) {
 // ----- Lights
 export const sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.castShadow = true;
+sun.shadow.camera.layers.enable(SHADOW_ONLY);   // shadow-only copies (vegetation in small cells) are drawn here only
 sun.shadow.bias = -.0004;
 sun.shadow.normalBias = .02;
 scene.add(sun, sun.target);
@@ -68,12 +70,40 @@ export const WEATHER = {
   overcast: { label: "Overcast", cloud: .9, density: .8, sun: .3, fog: [90, 650], grey: .6, rain: 0, wind: 1, haze: .6 },
   mist: { label: "Morning mist", cloud: .55, density: .5, sun: .6, fog: [4, 170], grey: .8, rain: 0, wind: .3, haze: .97 },
   rain: { label: "Rain", cloud: 1, density: 1, sun: .12, fog: [25, 380], grey: .85, rain: 1, wind: 1.8, haze: .85 },
+  // Phase 5
+  storm: { label: "Storm", cloud: 1, density: 1, sun: .06, fog: [15, 240], grey: .9, rain: 1, wind: 2.6, haze: .9 },
+  dust: { label: "Dust haze", cloud: .45, density: .5, sun: .55, fog: [8, 280], grey: .2, rain: 0, wind: 2.4, haze: .95, tint: 0xc9a77a },
 };
 export const weather = { id: "clear", ...WEATHER.clear };
+
+// ----- Lighting profile of the loaded environment (Phase 3). The defaults are the values used before
+// environments had profiles, so the village is unchanged. fogTint: daytime haze colour pulled toward it.
+const lighting = { turbidity: 4, rayleigh: 1.4, mie: .006, fogScale: 1, fogTint: null, groundDay: 0x5a4a35 };
+export function setLightingProfile(p = {}) {
+  Object.assign(lighting, { turbidity: 4, rayleigh: 1.4, mie: .006, fogScale: 1, fogTint: null, groundDay: 0x5a4a35 }, p);
+  su.turbidity.value = lighting.turbidity; su.rayleigh.value = lighting.rayleigh; su.mieCoefficient.value = lighting.mie;
+  lastEnvElev = 99;
+  setTimeOfDay(clockState.hours);
+}
 export function setWeather(id) {
-  Object.assign(weather, WEATHER[id] || WEATHER.clear, { id: WEATHER[id] ? id : "clear" });
+  Object.assign(weather, { tint: null, tintAmount: 1 }, WEATHER[id] || WEATHER.clear, { id: WEATHER[id] ? id : "clear" });
   su.cloudCoverage.value = weather.cloud; su.cloudDensity.value = weather.density;
   lastEnvElev = 99;   // force the sky lighting to be re-baked
+  setTimeOfDay(clockState.hours);
+}
+
+// Weather part-way between two presets (Phase 5 transitions and variable weather). t = 0..1.
+let lastMixCloud = -1;
+export function setWeatherMix(fromId, toId, t) {
+  const a = WEATHER[fromId] || WEATHER.clear, b = WEATHER[toId] || WEATHER.clear, L = (x, y) => x + (y - x) * t;
+  Object.assign(weather, {
+    id: t >= 1 ? toId : t <= 0 ? fromId : fromId + ">" + toId, label: t < .5 ? a.label : b.label,
+    cloud: L(a.cloud, b.cloud), density: L(a.density, b.density), sun: L(a.sun, b.sun), fog: [L(a.fog[0], b.fog[0]), L(a.fog[1], b.fog[1])],
+    grey: L(a.grey, b.grey), rain: t < .5 ? a.rain : b.rain, wind: L(a.wind, b.wind), haze: L(a.haze, b.haze),
+    tint: (a.tint || b.tint) ? new THREE.Color(a.tint ?? 0xbfcddb).lerp(new THREE.Color(b.tint ?? 0xbfcddb), t).getHex() : null, tintAmount: a.tint && b.tint ? 1 : a.tint ? 1 - t : b.tint ? t : 0,
+  });
+  su.cloudCoverage.value = weather.cloud; su.cloudDensity.value = weather.density;
+  if (Math.abs(weather.cloud - lastMixCloud) > .1) { lastMixCloud = weather.cloud; lastEnvElev = 99; }   // re-bake the sky light only on a real change
   setTimeOfDay(clockState.hours);
 }
 
@@ -107,7 +137,7 @@ scene.add(ground);
 
 // ----- Time of day
 export const TIMES = { dawn: 6.25, morning: 9, midday: 12.5, afternoon: 15.5, dusk: 18.1, night: 21 };
-export const clockState = { hours: 9, live: false, speed: 1 / 60 };   // live: 1 real second = 1 game minute
+export const clockState = { hours: 9, live: false, speed: 1 / 60, dayOfYear: null };   // live: 1 real second = 1 game minute; the environmental simulation advances it
 
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
 let envRT = null, lastEnvElev = 99;
@@ -119,7 +149,7 @@ const C = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUti
 
 // Solar elevation/azimuth for the latitude, the hour and today's date. North = -Z, east = +X.
 function solarDirection(hours, out) {
-  const now = new Date(), doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
+  const now = new Date(), doy = clockState.dayOfYear ?? Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
   const decl = -23.44 * D2R * Math.cos(2 * Math.PI / 365 * (doy + 10));
   const H = (hours - 12) * 15 * D2R;
   const sinAlt = Math.sin(LATITUDE) * Math.sin(decl) + Math.cos(LATITUDE) * Math.cos(decl) * Math.cos(H);
@@ -146,11 +176,14 @@ export function setTimeOfDay(hours) {
   moon.intensity = 1.1 * (1 - day);   // moonlit night: dark but still usable for training
   hemi.intensity = .7 - .45 * day;   // the sky image (scene.environment) gives most of the daylight fill
   hemi.color.copy(C(0x2c3d66, 0xdde6ee, day));
-  hemi.groundColor.copy(C(0x101620, 0x5a4a35, day));
+  hemi.groundColor.copy(C(0x101620, lighting.groundDay, day));
   renderer.toneMappingExposure = .75 - .3 * day;
-  scene.fog.color.copy(C(0x101a2c, C(C(0xbfcddb, 0xc9a98c, low).getHex(), 0xaeb3b6, weather.grey).getHex(), day));
+  const haze = C(C(0xbfcddb, 0xc9a98c, low).getHex(), 0xaeb3b6, weather.grey);
+  if (lighting.fogTint !== null) haze.lerp(new THREE.Color(lighting.fogTint), .5);
+  if (weather.tint) haze.lerp(new THREE.Color(weather.tint), .75 * (weather.tintAmount ?? 1));   // dust colours the haze
+  scene.fog.color.copy(C(0x101a2c, haze.getHex(), day));
   scene.fog.color.multiplyScalar(.45 + .55 * day * day);   // haze is darker in twilight
-  scene.fog.near = weather.fog[0]; scene.fog.far = weather.fog[1];
+  scene.fog.near = weather.fog[0] * lighting.fogScale; scene.fog.far = weather.fog[1] * lighting.fogScale;
   skyFog.color.value.copy(scene.fog.color); skyFog.amount.value = weather.haze; skyFog.height.value = .3 + weather.haze * weather.haze * 1.2;
   if (stars) stars.material.opacity = 1 - THREE.MathUtils.smoothstep(e, -10, 0);
 
@@ -170,7 +203,6 @@ export const daylight = () => THREE.MathUtils.smoothstep(sunElevation(), -8, 10)
 export function updateEnvironment(dt, t) {
   su.time.value = t;
   updateRain(dt, weather.rain);
-  if (clockState.live) setTimeOfDay(clockState.hours + dt * clockState.speed);
   const r = quality.settings.shadowRange, d = sun.visible ? sunDir : moonDir;
   sun.target.position.set(rig.position.x, 0, rig.position.z - r * .4);
   sun.position.copy(sun.target.position).addScaledVector(d, 80);

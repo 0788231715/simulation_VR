@@ -72,7 +72,8 @@ try {
   const rr = await rows("#rtb");
   const clerkRow = rr.find(r => r.includes("Store clerk " + tag)) || "";
   check("custom role created with department scope", clerkRow.includes("equipment.manage (own department)"), clerkRow.replace(/\s+/g, " ").slice(0, 160));
-  check("built-in roles listed and locked", rr.filter(r => /built-in/.test(r)).length === 7);
+  const builtin = (await (await page.request.get(BASE.replace(/\/$/, "") + "/api/roles")).json()).filter(r => r.builtin).length;
+  check("built-in roles listed and locked", builtin >= 7 && rr.filter(r => /built-in/.test(r)).length === builtin, builtin + " built-in");
   await shot("phase1-departments-roles");
 
   // an account with that role, in that department
@@ -102,7 +103,7 @@ try {
   // ---- the department-limited clerk
   await login("clerk" + tag, "clerk password " + tag);
   const ct = await tabs();
-  check("clerk sees only their tabs", ct.join() === "My results,Equipment,Catalogue", ct.join());
+  check("clerk sees only their tabs", ct.join() === "Overview,My results,Equipment,Catalogue,Logistics,Learning,Communications,Analytics", ct.join());
   await page.click('[data-tab="equipment"]'); await wait(600);
   const items = await rows("#qtb");
   check("clerk sees only their department's equipment", items.some(r => r.includes("CLK-" + tag)) && !items.some(r => r.includes("OTH-" + tag)), items.length + " rows");
@@ -112,10 +113,10 @@ try {
   check("clerk is refused other records", denied.join() === "403,403,403", denied.join());
   await shot("phase1-clerk-equipment");
 
-  // ---- instructor: same tabs as before Phase 1, plus the catalogue and the read-only department list
+  // ---- instructor: same tabs as before Phase 1, plus the catalogue, the read-only department list and (Phase 2) Training
   await login(INST_USER, INST_PASS);
   const it = await tabs();
-  check("instructor tabs", it.join() === "Results,Trainees,Exercises,Equipment,Accounts,Catalogue,Departments & roles", it.join());
+  check("instructor tabs", it.join() === "Overview,Results,Trainees,Exercises,Equipment,Accounts,Catalogue,Departments & roles,Logistics,Training,Personnel,Engineering,Emergency,Humanitarian,Learning,Communications,Analytics", it.join());
   check("instructor cannot read the audit log", await page.evaluate(() => fetch("/api/audit").then(r => r.status)) === 403);
   await page.click('[data-tab="org"]'); await wait(600);
   check("instructor sees departments read-only", !(await page.locator("#dForm").isVisible()) && !(await page.locator("#rForm").isVisible()));

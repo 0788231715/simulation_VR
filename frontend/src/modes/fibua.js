@@ -12,6 +12,9 @@ import { world } from "../world/environmentManager.js";
 import { materials, boxGeo, paint } from "../world/materials.js";
 import { loadPeople, makePerson, peopleAvailable } from "../characters/characters.js";
 import { clearGroup } from "../render/dispose.js";
+import { mergeByMaterial } from "../render/merge.js";
+import { SHADOW_CASTERS } from "../characters/population.js";
+import { quality } from "../render/quality.js";
 
 const town = groups.town;
 const P = new THREE.Vector3();          // player head position, updated every frame
@@ -62,6 +65,9 @@ function mkActor(x, z, y, civ, alt) {
 function buildTown() {
   clearGroup(town); boxes = []; walls = [];
   const village = world.id === "village", mats = village ? materials() : null;
+  // The walls stay as single boxes for collision, line of sight and shots (raycasting ignores visibility), but are
+  // drawn as one merged mesh per material: about 30 fewer draw calls in the main pass and as many in the shadow pass.
+  const look = new THREE.Group(), plain = village ? null : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   OBSTACLES.forEach(([x, z, bw, d, h, c], i) => {
     // Same boxes as before (they are the collision and line-of-sight shapes); only the look changes per environment.
     let m;
@@ -72,11 +78,16 @@ function buildTown() {
       m = new THREE.Mesh(g, mats[key]);
       if (h > 3.5) {   // corrugated iron roof with a small overhang on the multi-storey buildings
         const roof = new THREE.Mesh(boxGeo(bw + .8, .05, d + .8), mats[i % 3 ? "ironRust" : "ironGalv"]);
-        roof.position.set(x, h + .1, z); roof.rotation.x = .06; town.add(roof);
+        roof.position.set(x, h + .1, z); roof.rotation.x = .06; look.add(roof);
       }
-    } else m = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: .9 }));
-    m.position.set(x, h / 2, z); town.add(m); walls.push(m); boxes.push([x - bw / 2, x + bw / 2, z - d / 2, z + d / 2]);
+    } else m = new THREE.Mesh(paint(new THREE.BoxGeometry(bw, h, d), c), plain);
+    m.position.set(x, h / 2, z); look.add(m); walls.push(m); boxes.push([x - bw / 2, x + bw / 2, z - d / 2, z + d / 2]);
   });
+  const shown = mergeByMaterial(look, { keepSource: true });
+  shown.name = "fibua-buildings";
+  look.children.filter(o => !walls.includes(o)).forEach(o => o.geometry.dispose());   // roofs: drawn only in the merged mesh
+  walls.forEach(m => { m.visible = false; town.add(m); });   // hidden hit volumes, disposed with the town
+  town.add(shown);
   actors = ENEMY_POINTS.map(([x, z, y, ax, az]) => mkActor(x, z, y, 0, [ax, az])).concat(CIVILIAN_POINTS.map(([x, z, y]) => mkActor(x, z, y, 1)));
   mates = [mkMate(0), mkMate(1)];
   applyShadows(town);
@@ -112,9 +123,27 @@ function dress() {
 function wear(g, p) {
   g.children.forEach(m => { if (m.isMesh) m.material.visible = false; });
   g.add(p.root); g.userData.person = p;
+  p.casters = []; p.root.traverse(o => { if (o.isMesh && o.castShadow) p.casters.push(o); }); p.shadow = true;
+}
+
+// Like the village population: only the nearest people cast shadows (the shadow pass doubles a person's cost).
+// Re-chosen four times a second; everyone else is still drawn, without a shadow.
+let shadowClock = 0;
+function limitShadows(dt) {
+  if ((shadowClock -= dt) > 0) return;
+  shadowClock = .25;
+  const n = SHADOW_CASTERS[quality.tier] || SHADOW_CASTERS.low;
+  const list = actors.concat(mates).filter(g => g.userData.person && g.visible)
+    .map(g => [g.position.distanceToSquared(P), g.userData.person]).sort((a, b) => a[0] - b[0]);
+  const hidden = actors.concat(mates).filter(g => g.userData.person && !g.visible).map(g => [Infinity, g.userData.person]);
+  list.concat(hidden).forEach(([, p], i) => {
+    const on = i < n;
+    if (on !== p.shadow) { p.shadow = on; for (const o of p.casters) o.castShadow = on; }
+  });
 }
 
 function animatePeople(dt) {
+  limitShadows(dt);
   actors.forEach(g => {
     const u = g.userData, p = u.person; if (!p) return;
     if (u.st === "dead") {

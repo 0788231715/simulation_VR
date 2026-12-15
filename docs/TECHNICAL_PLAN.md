@@ -16,6 +16,8 @@ Date: 2026-12-13
 | 7 Optimisation and testing | First part done | GPU memory leaks fixed (rebuilt scenes, the held weapon and viewer models were never disposed: geometries grew from about 240 to 5,800 over a session; now steady at about 370, shared resources protected); keyboard and gamepad control of the rack, the bench drills and the equipment viewer; phone layout (folding toolbar, viewer panel below the model, pinch zoom); FIBUA end screen refreshed; damaged saved scores no longer break Test mode; dashboard showed tabs while logged out (fixed). New browser tests: input, persistence, phone, performance budgets; server restart test. Measured on the HD 620, Low tier: 60 fps in every scene with the 60 fps display limit on and automatic resolution (superseded by the Phase 0 baseline below, measured uncapped at 100% resolution). Not done: equipment viewer inside VR (no headset available to test), real phone and real gamepad checks (emulated in tests), screen-reader review |
 | Expansion Phase 0 Performance baseline | Done for 1280×720 (approved 2026-12-14); 1920×1080 indicative only | Official baseline `docs/perf/baseline-2026-12-14-low.json` (1280×720, 3 valid runs, uncapped, 100% resolution, load gate). Frame time within 20 ms in every scene (12.9–16.0 ms); draw calls over 250 in armoury 485, FIBUA 415, both ranges 275; triangles ≤ 427k; start-up 9.8 s (over 8 s). 1920×1080: 24.8–41.4 ms median, over budget, from 3 valid runs across two attempts, not a complete baseline. Details, limitations and the optimisation list: [perf/README.md](perf/README.md) |
 | Expansion Phase 1 Foundation | Done, approved 2026-12-14 | Migration 0003: departments (tree), roles and permission strings (7 built-in roles, custom roles, department-limited grants, no privilege escalation; instructor and trainee keep their exact rights), append-only audit log and event log (SQLite triggers), operations and training catalogue (77 entries with evidence-based status). Every write is audited and publishes a domain event; in-process subscribers run after commit. Dashboard tabs follow permissions; new Catalogue, Departments & roles and Audit log tabs. `frontend/src/sim/`: fixed-step seeded simulation core with save and load (not used by the trainer yet; trainer build unchanged). Tests: pytest 50 on Python 3.13 and 3.11, sim 6, foundation.mjs 30, dashboard 26, smoke 49, input 21, persist 6, mobile 13. Matrix: [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md) |
+| Expansion Phase 2 Operations and training | Tested (lightweight checks) | Migration 0004; declarative record layer (`services/resources.py`, `/api/r/<name>`, `/api/meta/resources`); courses, facilities, schedule, enrollment, attendance, assessment engine with independent review, certificates, competencies, scenarios (approval, prerequisites, launch into the trainer with a briefing, runs). See §14 and COMPLETION_MATRIX.md |
+| Expansion Phase 3 Environment engine | Tested (lightweight checks) | `frontend/src/world/engine/`: one loaded environment at a time with disposal on switch; height, surface, colliders, zones, water, interaction points, navigation grid, lighting and sound profiles, save/restore. Explore mode in the trainer. See §15 |
 
 
 ---
@@ -291,3 +293,348 @@ marked as placeholders; simulated soldier identities only; every existing featur
   because SQLite foreign-key enforcement is off in TacSim. If it is ever turned on, migrations that rebuild a
   referenced table must turn it off first, or login sessions and trainee links would be lost.
 - **Python.** Runs on 3.13 (the project venv) and 3.11 (tested in a separate venv). No 3.12+ syntax.
+
+## 14. Records layer and training (expansion Phase 2, 2026-12-14)
+
+- **Declarative records.** `app/services/resources.py`: a `Resource` names a model, its read and manage permissions,
+  its fields (kind, label, limits, choices, references) and its department: a column (`dept`) or through a parent
+  (`via`, e.g. an enrollment belongs to the trainee's department). `mount()` creates list (search, exact filters on
+  any column, paging), get, create, edit and optional delete under `/api/r/<name>`; input is validated by a Pydantic
+  model built from the fields (unknown fields refused); references are checked; every write is audited with the
+  department and publishes an event, in the same transaction. Hooks (`validate`, `after`) hold record rules such as
+  double-booking. `/api/meta/resources` returns the declarations the caller may read, and `dashboard/records.js`
+  builds tables, filters and forms from them. Workflows that are more than editing a record have their own endpoints.
+- **Assessment engine.** `app/services/assessment.py` is pure and deterministic. Criterion sources: manual (0..max),
+  trainer (a measured value from a stored trainer result against a target), attendance (from attendance records),
+  scenario (objective outcome 0..1). Weighted total; critical criteria fail the result below their minimum; a
+  safety breach fails a scenario run. Every criterion's evidence is stored with the record. Missing evidence raises
+  `NotAssessed` and nothing is recorded.
+- **Independent authorisation.** Assessment records and scenario runs are reviewed by someone other than the person
+  who recorded them; scenarios are approved by someone other than their author. Certificates need an approved,
+  passing record.
+- **Trainer link.** Launching an approved scenario opens an exercise (`exercises.scenario_id`) for its assigned
+  trainees; `/api/exercises/active` adds a `briefing` only for such exercises (the response for other exercises is
+  unchanged), and the trainer shows it.
+- **Department scope.** `training.read`, `training.manage`, `assessments.record`, `assessments.approve` can be
+  department-limited. Scenarios, courses and facilities carry a department; enrollment, attendance, records,
+  certificates, competencies, assignments and runs follow the trainee's department; sessions and assessment
+  templates follow the course's.
+- **Known limits.** Department scope is not applied to records referenced from a form (a department-limited user
+  can pick any course in a picker list it may read). Scenario runs are recorded by instructors; the trainer does
+  not yet capture them itself.
+
+## 15. Environment engine (expansion Phase 3, 2026-12-14)
+
+- **Interface.** `defineEnvironment({ info, profile, build(ctx) })`. `build` returns the 3D group and uses the context
+  to declare `setHeight(fn)`, `setSurface(fn)`, `colliders.circle/box`, `zone({...})`, `water({...})`,
+  `interaction({...})` and `custom` state. Every environment answers the same queries: `height`, `surface`,
+  `walkable`, `collide`, `waterAt/waterDepth`, `nearestInteraction`, `interact`, `findPath`, `save`, `restore`,
+  `describe`.
+- **Memory.** `loadEnvironment(id)` unloads the current environment first (`disposeTree`; resources registered with
+  `keep()` stay, such as shared building materials and character geometry). Only one environment is in memory.
+- **Collision.** `Colliders` keeps circles and rotated boxes in an 8 m spatial hash; `resolve` pushes a body out
+  (sliding along walls); `segmentClear` tests a straight line.
+- **Navigation.** `NavGrid` is built on first use from the environment's ground heights (sampled once per cell
+  corner), obstacles, danger and no-go zones and deep water. A* with 8 neighbours, no corner cutting, ties broken
+  by cell index (deterministic), line-of-sight smoothing. Water level changes invalidate the grid.
+- **Profiles.** `profile.lighting` (sky turbidity, Rayleigh, Mie, haze tint, fog distance scale, ground light),
+  `profile.ambience` (sound profile name), `profile.weather` (allowed presets), `profile.climate` (day and night
+  temperature, humidity, default surface; read by Phase 5), `profile.nav` (bounds, cell, maximum slope, body radius).
+- **Pure parts.** `spatial.js`, `navgrid.js` and `zones.js` have no three.js dependency and are unit-tested in Node.
+- **Not yet.** Engine state is not stored in the Simulation core; Phase 5 connects weather, time and water to it.
+
+- **Additions (2026-12-14, second pass against the Phase 3 list).** Reusable road networks (`world/roads.js`:
+  distance, road under a point, terrain cut, mask painting, terrain-draped ribbons, walking routes, junctions);
+  modular building components in `world/buildings.js` (`wall` with door and window openings, `slab`, `shell` with
+  storeys, interior partitions and a flat roof, `addWalls`) whose walls are separate colliders, so interiors can be
+  walked into; spatial queries (`env.query(x, z, r)`, `nearestObstacle`, `roadAt`); positional sound sources
+  (`ctx.sound`, louder as the listener approaches; stopped and disconnected on unload); lamps (`ctx.lamp`, switched
+  on by Phase 5); per-frame update hooks (`ctx.onUpdate`, dropped if they throw); staged builds (a `function*` build
+  yields stage labels and `loadEnvironmentAsync` redraws the progress bar between them); a failed build leaves
+  nothing loaded and the trainer falls back to the plain ground with a message. The asset manager records every
+  failed load, shows a notice, offers `loadOrPlaceholder` (a labelled grey stand-in) and `release(url)`; a missing
+  texture file becomes a flat neutral texel instead of black.
+- **Shadows.** Unchanged from Phase 0: shadow-map size and range per tier, a shadow box that follows the camera,
+  instanced vegetation split into cells so the shadow pass skips cells outside it, small plants never cast shadows.
+
+## 16. Environment expansion (expansion Phase 4, 2026-12-14)
+
+Three new environments on the Phase 3 engine, each with its own terrain shape, surfaces, vegetation, buildings,
+water, sound and lighting profile (not the village recoloured):
+
+| Environment | Terrain | Built content | Water | Sound | Surfaces |
+|---|---|---|---|---|---|
+| Rainforest valley (`jungle`) | Ridged hills, stream valley, flat camp clearing | Emergent trees with buttresses, mid canopy, tree ferns, shrubs, vines, ground ferns, fallen logs, boulders; footbridge (walkable deck); camp with an enterable timber hut, store, shade shelter, water tank, briefing board | Stream (level -0.3 m, range -1.2 to +2.5 m) | Jungle profile (birds, insects, crickets) and stream sources | forest_floor, mud, path, soil, rock, timber, water |
+| District town (`urban`) | Flat town in a ring of hills | Street grid (asphalt and pavement ribbons), district office (2 storeys) and health centre with walkable interiors, school, market hall, 20 shops, 16 apartment blocks, park and square, fountain, bus shelters, parking with 42 generic cars, 196 streetlights, street trees | Fountain pool | Urban hum, market, fountain, generator | asphalt, pavement, paving, grass, concrete, rock |
+| Arid basin waystation (`desert`) | Gravel plain, dune field, sandstone mesas, wadi | Walled compound with enterable adobe buildings, well, water tower, shade shelters, tents, generator, acacias, palms, dry shrubs and grass, boulders; drifting dust particles | Wadi, kept below its bed (Phase 5 flash floods) | Desert gusts, wind sources, generator | gravel, sand, silt, rock |
+
+- **Terrain material.** `paletteMaterial` (five layers mixed by the splat weights). A photo texture adds only
+  brightness detail, divided by its own average (smallest mip level), so layers keep their palette colour.
+- **Selection.** The environment list is built from the engine; **Environments…** opens a dialog with a card per
+  environment (preview image from `public/previews/<id>.jpg`, description, climate, size, features, note) and a
+  load button. Loading shows staged progress; switching unloads the previous environment.
+- **Future environments.** Mountain, forest, savannah, agricultural, wetland and camp environments use the same
+  interface: one module exporting `info`, `profile`, `spawn` and `build(ctx)`, registered in `environmentManager.js`.
+- **Measured (Low tier, 1280×720, HD 620, explore, full turn):** jungle 115 draws / 493k triangles; urban and desert
+  well inside both budgets (see `tests/environments.mjs` output in the completion matrix). The jungle is close to the
+  triangle limit: the first thing to reduce in Phase 14 if Medium/High add detail.
+- **Known limits.** Vegetation in new environments is built from code (cards and simple geometry), not scanned
+  assets. The village keeps its original rural profile. People in new environments still use the village's
+  civilian clothes (roles and uniforms are Phase 7).
+
+## 17. Environmental simulation (expansion Phase 5, 2026-12-14)
+
+- **Model.** `frontend/src/sim/environmentSim.js` runs on the Phase 1 Simulation core with 1 s steps of simulated
+  time and seeded streams. Systems in order: clock (day counter, hours), weather (preset blend `from → to` with
+  progress `t`, variable mode with a seeded Markov chain limited to the environment's allowed weather, gusts and
+  wind direction), air (temperature curve between the climate's night and day values, minus cloud and rain cooling;
+  humidity), ground (wetting from rain in mm/h, drying from sun, warmth and wind; puddles and mud from wetness),
+  water (each water body with `runoff: { k, tau, bank }` stores rain and drains with time constant `tau`; level =
+  base + k × stored rain; above `bank` it floods), derived (visibility from fog, dust and rain; threshold events).
+- **Effects on the simulation, not only the picture.** Water levels move the engine's water bodies, so deep water
+  blocks walking and the navigation grid (rebuilt when a level has moved more than 0.25 m). `movementFactor`
+  (surface, mud on soft ground, puddles on hard ground, wading depth, darkness without a lamp, strong wind, low
+  visibility) sets the Explore walking pace and is the pace function Phase 7 characters use. Wetness darkens and
+  glosses every terrain (village shader included).
+- **Trainer.** `world/conditions.js` creates a simulation for each loaded environment (start time and weather carried
+  over), drives the clock in Live mode (Speed list: 1 s = 1 s, 1 min, 10 min), keeps the Weather list's immediate
+  behaviour (so exercises and tests see the preset at once), adds Storm, Dust haze and Variable, blends sky, fog,
+  haze and rain during changes (`setWeatherMix`), shows a Conditions panel (readout, last events, Save and Restore
+  per environment in localStorage, autosave every 20 s and on leaving the page) and logs events in Explore.
+- **Night lighting.** `render/nightLights.js`: a fixed pool of point lights (Low 4, Medium 8, High 12) moved twice a
+  second to the lamps nearest the camera, plus the emissive lamp material. No shadows from point lights. Only
+  created when the environment registers lamps (village: none, so the Phase 0 measurements still apply).
+- **Backend.** Exercise and scenario environment and weather lists accept the new environments and weathers
+  (`jungle`, `urban`, `desert`; `storm`, `dust`, `variable`); no schema change (the columns are text).
+- **Known limits.** Conditions are saved in the browser, not on the server; environmental events are not sent to
+  the server event log yet (Phase 11 connects them). The sun follows the simulated day of year, but seasons do not
+  change rainfall. Rain is drawn the same in rain and storm (the storm differs in fog, light, wind and sound level).
+
+## 18. Personnel and institutional life (expansion Phase 6, 2026-12-14)
+
+- **Records.** `models/personnel.py` and migration 0005 add eleven tables: personnel, schedule entries, personnel
+  attendance, accommodation, meal records, welfare records, medical status, fitness assessments, exercise records,
+  facility services and personnel change requests. All are declared resources (`api/personnel.py`), so the generic
+  list/search/filter/form views, department scoping (through the person), validation and audit come from the
+  Phase 2 record layer; no second record system was built. Existing tables are not changed; facilities gain the
+  kinds barracks, quarters, dining, medical, washroom, storage, office and recreation (text column, no migration needed).
+- **Rules in hooks.** Schedule: no overlap for one person, duty ≤ 12 h, ≥ 8 h rest between duties, inactive people
+  cannot be scheduled. Attendance for an entry closes it. Accommodation: barracks/quarters only, capacity, one bed
+  per person, one person per bed. Meals at dining or field facilities. Fitness results are scored by
+  `services/fitness.py` (linear between a zero and a full mark per event, mean of the events done, at least two;
+  the per-event explanation is stored); typed scores are refused by the form model.
+- **Approvals.** Department, status, grade and position are locked on the profile; `POST /api/personnel/{id}/changes`
+  records a request, and `approve`/`reject` (permission `personnel.approve`) must come from someone else, who must
+  also have access to the new department. Both the decision and the profile change are audited.
+- **Protected information.** Welfare and medical records are separate resources with their own permissions
+  (`welfare.read/manage`, `medical.read/manage`); the profile holds no medical or welfare fields. Summaries show the
+  medical category (needed for readiness planning) to anyone with `personnel.read`, and restrictions and notes only
+  with `medical.read`. Built-in grants: admin all; instructor personnel and welfare; auditor `personnel.read`;
+  medical officer `personnel.read` and medical (description updated by 0005).
+- **Views.** `GET /api/personnel/roster?at=` (availability from status and the schedule), `/personnel/{id}/week`,
+  `/personnel/{id}/summary` (Phase 2 training history and certificates through the linked trainee),
+  `/personnel/readiness` (counts, with the stated rule: ready = active and medically fit). Dashboard:
+  `dashboard/personnel.js` adds Roster, Readiness and Person views, "Request change", approve/reject and
+  "Add to personnel schedules" on course sessions; `training.js` shares its dialog and post helpers via `Records`.
+- **Known limits.** Personnel do not yet appear in the 3D environments (Phase 7 gives characters roles and
+  schedules). No recurring roster templates or automatic roster generation. Readiness is a count, not a forecast.
+
+## 19. Characters and interaction (expansion Phase 7, 2026-12-14)
+
+- **Module.** `frontend/src/characters/population.js` holds the character system; `world/villagers.js` keeps its
+  earlier exports (`populate`, `updateVillagers`, `villagers`) and delegates, so main.js and the smoke test are
+  unchanged. Characters are the existing rigged people (`characters/characters.js`: shared bodies and clips, colour
+  zones for clothing, per-person mixer with distance-based update rate).
+- **Configuration.** `CATEGORIES` gives each role its clothing colours, walking and running speeds, daily schedule
+  (hour ranges → activity) and the place kinds its work uses; `MIX` gives each environment's share of roles;
+  `LIMITS` the population per tier (10/16/24, unchanged from the villagers). Names are generated, fictional.
+- **Places.** Built when the population is created: work and social spots from the environment's `life` data,
+  interaction points, facility, training, settlement and public-space zone centres moved to the nearest walkable
+  cell, walking routes, and each character's home (its spawn point). Places have capacities; a character picks
+  a free one among the four nearest of the kinds its activity accepts.
+- **Behaviour.** Each frame: at most two queued A* searches (engine `findPath`, smoothed with the collider test);
+  for each character, the schedule activity for the simulated hour (shifted per person by up to ±40 min), with heavy
+  rain or dust turning outdoor activities into shelter; path following with turning rate, turn-on-the-spot,
+  acceleration, stopping distance, conditions pace and slope; separation from people and the trainee; engine
+  collision; stuck detection with up to three re-plans; arrival tasks (work, lift, sit, talk, interact, sleep).
+  Sleeping characters are hidden until their schedule wakes them.
+- **Interaction.** Characters use read-only interaction points through `env.interact(id, characterId)` (so events
+  name the character) and inspect stateful ones without changing them. In Explore the nearest character within
+  2 m gets a "Talk" prompt; talking turns the character to the trainee and it states its activity, until when,
+  and what it does next. Activity log: `population.log`; events: `onPopulation(fn)`.
+- **Performance.** Distant characters (> 140 m) are one instanced capsule mesh with per-instance shirt colour and
+  are stepped every 0.25 s; shadows only for the nearest 4/6/8 people within 25 m (the shadow pass doubles a skinned
+  person's cost: 10 people in the jungle camp cost 41 draws and 58k triangles with all shadows on); the
+  navigation grid is built when the population is created. On unload the engine disposes the people with the
+  environment group and the population is forgotten.
+- **Known limits.** Characters are not yet linked to Phase 6 personnel records (Phase 13 integration). Clothing is
+  colour zones on one body mesh, not separate garments. No doors open for characters (interiors are reached
+  through open doorways only). Crowds are small by design (the HD 620 budget).
+
+## 20. Equipment, assets and logistics (expansion Phase 8, 2026-12-15)
+
+- **Records.** `models/logistics.py`, migration 0006: warehouses, storage locations, stock items, stock levels,
+  stock movements, suppliers, requisitions, purchase orders, deliveries, vehicles, fuel records, vehicle trips,
+  maintenance plans, repair requests, service records, asset assignments. Declared resources in `api/logistics.py`
+  (Logistics module in the dashboard). Records that belong to an equipment item or a vehicle, and deliveries, copy
+  the department when created so department-limited access works without joins.
+- **Assets are the Phase 1 equipment items.** Category, condition and storage location were added as columns
+  (no rebuild; existing rows get the defaults; `ItemIn`/`ItemOut` gained optional fields, so earlier clients and
+  tests are unchanged). Availability is derived (status, open out-of-service repairs, open assignment).
+- **Stock.** `services/stock.py` posts movements to levels (receipt +to, issue −from, transfer, return +to,
+  adjustment ±to), refuses negative stock, decides which adjustments are important (value ≥ 200 or ≥ 20 units)
+  and forecasts (net 30-day use, days of cover, stock-out date, reorder when at/below minimum or cover < lead
+  time + 7 days). Levels are never edited directly; movements are never edited or deleted.
+- **Procurement.** Requisition workflow with independent approval and a reason for rejection; ordering creates a
+  numbered purchase order; deliveries post receipts and close the requisition when complete.
+- **Maintenance.** Plans and repairs target exactly one equipment item or vehicle. Completing either writes a
+  service record with its cost (and a Phase 1 maintenance note for equipment); out-of-service repairs set the
+  asset to in repair / in maintenance and release it when the last such repair closes or is cancelled.
+- **Vehicles.** Trips on a small fictional site map (`SITE`, km coordinates): distance = straight line × 1.3,
+  arrival suggested at 40 km/h; no double booking of vehicle or driver; positions interpolated by time.
+- **Known limits.** Unit costs have no currency (fictional institution). Forecasts are a moving average, not a
+  seasonal model. Vehicles move only on the dashboard map, not in the 3D environments. Suppliers are shared by all
+  departments.
+
+## 21. Engineering, medical and emergency coordination (expansion Phase 9, 2026-12-15)
+
+- **Records.** `models/support.py`, migration 0007 (13 new tables; no existing table changed). Declared resources
+  and workflows in `api/support.py`: Engineering, Medical and Emergency modules in the dashboard (`support.js`).
+  Child records copy the department of their parent (asset, person, incident) and check access to it.
+- **Rules are deterministic and explained** (`services/support.py`): inspection checklists per kind rated 0-3
+  (mean score, condition bands, failed critical check → critical and closed); reading limits per metric (warning,
+  alarm); situation level from points for affected, displaced, injured, damaged infrastructure (essential kinds or
+  critical condition count more) and access (≤ 2 level 1, ≤ 5 level 2, ≤ 9 level 3, else 4). The explanation is
+  stored with each inspection and situation report.
+- **Reuse instead of copies.** Work-order materials and emergency stock are Phase 8 issues through
+  `create_movement` (so stock never goes negative and the movement history is complete); ambulance and emergency
+  transport are Phase 8 trips through the same booking rules (`_trip_rules`); medical cover reads the Phase 6
+  schedule; facilities are the Phase 2 facilities. Equipment committed to an incident is reported as "deployed" by
+  the Phase 8 availability function.
+- **Privacy.** Medical incident records need `medical.read`. Other staff report through a separate endpoint that
+  returns only an acknowledgement; the audit summary has kind and severity, never the description; summaries are
+  counts. Staff forms are in the Personnel module because accounts without medical or engineering access do not see
+  those modules.
+- **Emergency coordinator** is a new built-in role inserted by 0007 (skipped if a custom role already uses the key).
+- **Known limits.** Incidents are not drawn in the 3D environments. Situation levels use fixed educational
+  thresholds, not an official scale. Medical cover adds shift hours (overlapping shifts can look like full cover).
+  Shelters are not linked to personnel accommodation.
+
+## 22. Peace support and humanitarian assistance (expansion Phase 10, 2026-12-15)
+
+- **Records.** `models/humanitarian.py`, migration 0008 (12 new tables; no existing table changed; two stock
+  categories, hygiene and shelter, added to the choice list only). Declared resources and workflows in
+  `api/humanitarian.py`; dashboard in `humanitarian.js`.
+- **Rules** (`services/humanitarian.py`): needs priority from sector severities; public message guidance from
+  regular-expression rules with fixed deductions; teaching planning figures; lesson checks. All return explanations.
+- **Exercise simulator.** State is a JSON document on `humanitarian_exercises`; `new_state(template, seed)` jitters
+  populations and illness rates with `random.Random(f"{template}:{seed}")`, so a seed always gives the same
+  exercise. Each step validates stock, truck capacity (with access cost) and medical teams before anything changes,
+  applies partner deliveries and records coverage and waste per site. `evaluate()` turns the log into six objective
+  fractions that the existing assessment engine scores (critical objectives: needs met, ethics). Linking to an
+  approved scenario records a `ScenarioRun` (source `simulation`) for the Phase 2 review workflow.
+- **Reuse.** Distributions and medical assistance use Phase 8 stock movements and Phase 9 medical requests;
+  evacuations use Phase 9 shelters and the trip booking shared with ambulances; households live in Phase 9 shelters.
+- **Dashboard.** `Records.modules()` now also lists view-only modules whose views are marked `always`, so the
+  Learning module appears for every account (trainees included). The Phase 1 dashboard check was updated to expect it.
+- **Known limits.** Not drawn in the 3D environments. Guidance rules are English keyword rules and can miss or
+  over-flag wording; they support, not replace, human review. Simulator figures are teaching values.
+
+## 23. Communications and institutional coordination (expansion Phase 11, 2026-12-15)
+
+- **Records.** `models/comms.py`, migration 0009 (10 new tables; no existing table changed). Endpoints in
+  `api/comms.py`; delivery, device state and notification rules in `services/comms.py`; dashboard in `comms.js`.
+- **Delivery model.** A message has one `message_deliveries` row per recipient. `deliver()` looks at the recipient's
+  simulated `comm_status`: online → delivered now; degraded → queued with `deliver_after`; offline → queued with no
+  time. `process()` delivers due rows whenever an inbox, summary or status view is read; `set_state(online)` delivers
+  everything queued and logs "recovered". There is no background worker, so delivery happens on the next read: this
+  is enough for training and keeps the server single-process.
+- **Notifications.** Pull-based: each account has a cursor into `domain_events`; `refresh_notifications()` reads new
+  events, applies the fixed `RULES` (event type → permission) and the department in the event payload (added to the
+  payload by `audit.record`), skips the account's own events and stores at most one notification per event. Direct
+  notifications (task assigned, returned, report closed) are written by the endpoints.
+- **Privacy.** `audit.record(..., protect=True)` keeps field names but writes "(protected)" for changed values, in the
+  audit log and in the published event. `Resource(private=True)` turns this on for a record type. Message bodies are
+  readable only through the conversation endpoint, by participants who have received the message.
+- **Dashboard.** `Comms.start()` runs at login: a 15 s poll of `/api/comms/summary` drives the inbox badge, the device
+  tag and the alert bar. The module is view-only (`always` views), so every account has it; the status view needs
+  `comms.monitor`.
+- **Known limits.** Polling rather than push; no attachments; no message deletion (records are kept for audit);
+  incident report and task codes are sequential per database; communications are not represented in the 3D world.
+
+## 24. AI and analytics (expansion Phase 12, 2026-12-15)
+
+- **Layers.** `services/analytics.py` (deterministic: counts, means, least-squares trend, moving-average demand with
+  a normal-approximation interval, mean interval between events, robust z-scores) → `api/analytics.py` (permission
+  per source, report assembly, review) → `services/ai.py` (optional text only). The layers share data one way: the AI
+  layer reads findings and never writes figures back.
+- **Finding contract.** `finding(key, title, kind, figures, sources, method, assumptions, confidence, limitations,
+  review)`; `kind` is calculation, estimate or suggestion. Confidence for estimates comes from data volume and
+  variation (never "high"); "insufficient" carries no figure.
+- **AI drafting.** `anthropic.AsyncAnthropic().beta.messages.create(model=settings.ai_model, thinking adaptive,
+  output_config.effort, fallbacks="default" with the server-side-fallback beta)`. The system prompt forbids new
+  numbers, names, dates or causes and asks for a "For human review" section. `ai.strip()` removes trainee, item,
+  asset and group names before sending; `ai.verify()` lists numbers in the text that are not in the findings
+  (allowing 0-2 decimal rounding, thousands separators, 0-10 and the dates of the findings).
+- **Configuration.** `TACSIM_AI_ENABLED` (default false), `TACSIM_AI_MODEL` (default `claude-opus-5-5`),
+  `TACSIM_AI_EFFORT` (default `medium`), `TACSIM_AI_TIMEOUT_S`. Install `requirements-ai.txt`. Credentials: the
+  SDK's own lookup (`ant auth login` profile, or `ANTHROPIC_API_KEY` in the server environment; never in the
+  repository). With it off the platform is unchanged and reports are deterministic.
+- **Dashboard.** `analytics.js`: Analytics module, shown when any source permission or report permission is held
+  (`records.js` views may now list several permissions). Tables only; charts are for Phase 13.
+- **Known limits.** Estimates are simple statistics on short histories and know nothing of planned activity;
+  keyword matching for course recommendations is crude; a real AI call has not been made in testing (no credentials
+  in this environment); report text is plain text without export.
+
+## 25. Dashboard and platform integration (expansion Phase 13, 2026-12-15)
+
+- **Overview API.** `api/overview.py`: `GET /api/overview?department_id=` returns sections `{key, title, module,
+  stats, chart{title, points}, table{columns, rows}, empty}`. Each section is built only when its read permission is
+  held, through `narrow(access, ids)`, which intersects the account's scope with the chosen department subtree.
+  `GET /api/overview.csv` is the same data flattened.
+- **Map.** `GET /api/map`: fixed fictional site points (training environments mapped to sites) with the records
+  placed at them, one layer per permission; vehicle positions come from the Phase 8 trip simulation. Warehouses and
+  facilities gain an optional `site` (0011); records without one are listed as unplaced.
+- **Activity, search, preferences.** `GET /api/activity` (audit entries, scoped); `GET /api/search?q=` (every
+  registered record type with search fields, using the same `scope()` as its list); `GET|PUT
+  /api/preferences/{dashboard|theme}` (validated JSON in `user_preferences`, one row per account and key).
+- **Exports.** `GET /api/r/{name}/export.csv` reuses the list filter (`filtered()` in `services/resources.py`),
+  caps at 5000 rows, prefixes cells starting with `= + - @` to stop spreadsheet formulas, writes `records.exported`
+  to the audit log and refuses record types marked private. `GET /api/analysis-reports/{id}/download` gives Markdown.
+- **Concurrency.** The dashboard polls several endpoints at once; first-time rows (notification cursor, announcement
+  read marks, generated notifications) are written with `INSERT … ON CONFLICT DO NOTHING` (`comms.insert_ignore`,
+  SQLite and PostgreSQL).
+- **Dashboard.** `overview.js`: widgets, charts (SVG, one series colour `--series-1` validated on both theme
+  surfaces, table view for each), map, activity, customise, live refresh, header search, theme. `app.js`: loading
+  bar and network-error message inside `api()`; Overview is the landing tab. `style.css` is now driven by CSS
+  variables (`:root` dark, `[data-theme=light]`).
+- **Known limits.** The map is schematic (fixed fictional points, no GIS); live refresh is polling, not push; the
+  3D trainer is linked through exercises (environment, weather, time, activities, briefing) only; personnel records
+  are not represented by 3D characters, and incident and humanitarian exercises are not played inside the 3D scene.
+
+## 26. Optimisation and final QA (expansion Phase 14, 2026-12-15)
+
+- **Merging by material.** `frontend/src/render/merge.js` `mergeByMaterial(root, {keepSource})` bakes each visible,
+  opaque mesh's world transform into one geometry per material (position, normal, uv; vertex colours kept when the
+  material uses them) and returns a group with the root's transform and `userData`. Used for the armoury rack (each
+  racked weapon: one mesh per material, part model only when picked up) and the FIBUA town (walls and roofs; the
+  original walls stay in the scene with `visible = false` as hit volumes, because three.js raycasting ignores
+  `visible`, so collision, cover and shooting code is unchanged).
+- **Shadow-only layer.** `render/layers.js` defines `SHADOW_ONLY = 1`; the sun's shadow camera enables it. Objects on
+  that layer alone are drawn into the shadow map and nowhere else (not by the view camera, raycasts or the equipment
+  viewer).
+- **Vegetation cells.** `instanced(geo, mat, list, shadow, CELL, shadowCell)` in `world/vegetation.js` splits instances
+  into `CELL`-sized InstancedMeshes; with `shadowCell` smaller than `CELL`, the visible copies stop casting and a second
+  set in `shadowCell` cells on `SHADOW_ONLY` casts. The village uses 400 m visible cells and 120 m shadow cells: the
+  view pass needs few draws, and the shadow pass (a 60 m area) still culls far cells. Other environments keep the
+  120 m default.
+- **People shadows in FIBUA.** Every 0.25 s the nearest `SHADOW_CASTERS[tier]` people (4/6/8, shared with the village
+  population) cast shadows; the rest are still drawn.
+- **Security.** `security_headers` middleware in `main.py`: `X-Content-Type-Options`, `Referrer-Policy`,
+  `X-Frame-Options` on every response; a strict Content Security Policy on `/dashboard` (self only, no inline code);
+  `Cache-Control: no-store` on `/api`. CORS allows PUT. `tests/test_security.py` sweeps every route in the OpenAPI
+  schema anonymously and as a trainee against an allowlist, so a new unprotected route fails the suite.
+- **Performance test.** `perf.mjs` times start-up on a separate page without the seeded `Math.random` (the seeding
+  hook's stack capture slowed start-up about 3×); the seeded page is used for the scenes only.
+- **Result.** See COMPLETION_MATRIX "Final verification": all functional tests pass; the draw-call, triangle, start-up
+  and memory budgets pass; frame time does not pass in every scene and tier.

@@ -4,7 +4,79 @@ Phase 0 of the expansion (master specification Part A §21): record the actual h
 as it is today, before any new environment or feature is added, with the budgets unchanged.
 
 **Status: 1280×720 baseline complete and accepted as official (2026-12-14). 1920×1080 is indicative only:
-no run of the test produced the three valid runs a baseline needs.**
+no run of the test produced the three valid runs a baseline needs.** The Phase 14 measurements after the
+optimisations (2026-12-15) are in the next section; the Phase 0 figures below are kept unchanged as the record.
+
+## Phase 14 final measurements (2026-12-15)
+
+Same machine, method and budgets as the baseline (nothing changed to make a check pass). Changes measured here:
+
+1. **Armoury rack:** each racked weapon is one mesh per material (`render/merge.js`) instead of separate parts; the
+   picked-up weapon and the drills still use the part model.
+2. **FIBUA town:** walls and roofs are drawn as one merged mesh per material; the original walls stay as invisible
+   hit volumes, so collision, cover and shooting are unchanged. Only the nearest people cast shadows (4 on Low,
+   6 on Medium, 8 on High, the same limits as the village population).
+3. **Village vegetation:** 400 m instancing cells instead of 120 m (fewer draw calls), with shadow-casting copies
+   kept in 120 m cells and drawn only into the shadow map (render layer 1), so the shadow pass still skips trees far
+   from the 60 m shadow area.
+4. **Start-up measurement corrected:** the test's fixed random numbers recorded a stack trace on every call (about
+   124,000 calls during start-up), which made start-up look about 3× slower than it is (27.6 s against 8.0 s on the
+   same build in one check). Start-up is now timed on a separate page without that hook. The Phase 0 start-up figure
+   (9.8 s) was taken with the hook in place, so it overstates the start-up time of that build too.
+
+Draw calls and triangles (the same in every run; they do not depend on screen size):
+
+| Scene | Phase 0 (Low) | Phase 14 Low | Medium | High | Result |
+|---|---|---|---|---|---|
+| Armoury | 485 / 203k | 113 / 205k | 113 / 205k | 116 / 205k | Passes on every tier |
+| Standing and moving targets | 275 / 187k | 170 / 189k | 170 / 189k | 173 / 189k | Passes on every tier |
+| Bench drill | 249 / 185k | 151–152 / 186k | 151 / 186k | 154 / 186k | Passes on every tier |
+| FIBUA, moving through the town | 415 / 427k | 227–229 / 390k | 233–234 / 400k | 242 / 413k | Passes on every tier (High within 8 draws of the budget) |
+| Equipment viewer | 45 / 5k | 45 / 5k | 45 / 5k | 45 / 5k | Passes |
+
+(draws, including the shadow pass / triangles)
+
+Frame time, Low tier, baseline protocol (mains, Balanced plan). Neither session got the three valid 1280×720 runs a
+baseline needs: the load gate discarded runs because a Windows service host (svchost, up to 24%) and disk paging rose
+while TacSim was rendering. Both sessions are reported; they do not agree with each other in FIBUA.
+
+| Scene | 1280×720 session 1 (2 valid runs) | 1280×720 session 2 (2 valid runs) | 1920×1080 session 1 (3 valid runs) |
+|---|---|---|---|
+| Armoury | 11.2 ms, p90 27.5 — passes | 13.5 ms, p90 31.6 — passes | 16.1 ms, p90 64.0 — **fails** (runs disagree 32%) |
+| Standing targets | 12.1 ms, p90 17.5 — passes | 15.1 ms, p90 32.1 — passes | 29.4 ms, p90 61.2 — **fails** |
+| Moving targets | 12.0 ms, p90 17.6 — passes | 14.5 ms, p90 30.7 — passes | 30.4 ms, p90 61.3 — **fails** |
+| Bench drill | 15.6 ms, p90 33.0 — passes (runs disagree 26%) | 17.4 ms, p90 33.5 — **fails p90** by 0.1 ms | 32.2 ms, p90 68.1 — **fails** |
+| FIBUA, moving through the town | 15.3 ms, p90 30.7 — passes | 27.8 ms, p90 43.9 — **fails** | 30.4 ms, p90 59.8 — **fails** |
+| Equipment viewer | 4.3 ms — passes | 5.9 ms — passes | 5.5 ms — passes |
+| Start-up | 2.75 s — passes | 4.7–5.9 s — passes | 3.7–5.3 s — passes |
+| GPU memory, 7 rounds | 219 → 219 geometries, 47 → 47 textures — passes | same — passes | |
+
+In session 2 even the equipment viewer, which barely uses the GPU, was about 40% slower than in session 1, so the
+machine was slower as a whole; but FIBUA slowed far more than the other scenes (15 → 28 ms), so FIBUA's frame time
+on Low at 1280×720 is **not established as within budget**. FIBUA was also 16.2 ms (p90 33.6, fails by 0.2 ms) on the
+build just before change 3, measured with three valid runs (that build's result file was replaced by
+the final ones and is not kept).
+
+Medium and High (one run each, 1280×720):
+
+| Scene | Medium, run 1 (battery) | Medium, run 2 (battery) | High (mains) |
+|---|---|---|---|
+| Armoury | 13.3 ms — passes | 15.5 ms — passes | 15.0 ms — passes |
+| Standing targets | 14.3 ms — passes | 20.2 ms — **fails** | 19.2 ms, p90 33.5 — **fails p90** |
+| Moving targets | 14.5 ms — passes | 19.7 ms, p90 34.7 — **fails** | 20.5 ms — **fails** |
+| Bench drill | 14.2 ms — passes | 18.6 ms, p90 34.1 — **fails** | 18.4 ms, p90 34.4 — **fails p90** |
+| FIBUA | 22.1 ms — **fails** | 30.1 ms — **fails** | 27.5 ms — **fails** |
+| Start-up | 8.7 s — **fails** | 9.6 s — **fails** | 4.3 s — passes |
+
+The laptop switched to battery during both Medium runs (the charger connection was not steady during the session),
+so the Medium figures are marked *not comparable* by the test and are not a measurement of the tier.
+
+What this means: the draw-call and triangle budgets, start-up on mains and GPU memory now pass everywhere. The
+20 ms median and 33.4 ms p90 are met at 1280×720 on Low in the ranges and armoury; FIBUA on Low is uncertain, and
+Medium and High do not meet the frame-time budgets in FIBUA (and High not in the ranges). At 1920×1080 the Low tier
+fails frame time in every 3D scene; the automatic resolution drop (to 65%) that is on in normal use was held off for
+these measurements.
+
 
 ## Machine and method
 
@@ -99,25 +171,32 @@ how the run was supervised, not a fault in the method. At 1280×720 the same gat
 
 ## Outstanding optimisation work (for later phases)
 
-Ordered by how much each blocks the budgets. None of this is done in Phase 0.
+Ordered by how much each blocks the budgets. Written in Phase 0; the state after Phase 14 is given in each item.
 
 1. **Armoury draw calls (485, budget 250).** Each rack weapon is drawn as separate part meshes so the drills can move
    single parts: about 130 main-pass draws and the same again in the shadow pass. Draw each racked weapon as one merged
    mesh and switch to the part meshes only when it is picked up; stop small parts casting shadows.
+   **Done in Phase 14: 113 draws.**
 2. **FIBUA draw calls (415).** Turn off shadow casting for meshes too small to show in the shadow map (eyes and
    eyebrows, about 36 shadow draws); limit shadow casters to the area near the camera; review the village's instanced
    batches (116–135 main-pass draws).
+   **Done in Phase 14 (merged town, people shadow limit, vegetation cells): 227–242 draws. FIBUA frame time remains
+   open (see above).**
 3. **Range draw calls (275, 25 over).** Most likely met by the shadow-caster limits in item 2.
+   **Done in Phase 14 (vegetation cells): 170 draws.**
 4. **1920×1080 frame time.** Time grows roughly with pixel count from 1280×720 (2.25× the pixels, about 2× the time),
    so the GPU is limited by shading and fill rate. Options for the Low tier: start below 100% resolution on large
    screens, a cheaper terrain shader, a smaller shadow map. Then measure 1920×1080 with the automatic resolution on
-   (as shipped) as well as pinned.
+   (as shipped) as well as pinned. **Open.**
 5. **Start-up (9.8 s, budget 8 s).** Measure where the time goes (download, decoding, shader compilation, scene build)
-   before changing anything.
+   before changing anything. **Measured in Phase 14: most of the 9.8 s was the test's own random-number hook;
+   start-up is 2.7–5.9 s on mains (passes), 8.7–9.6 s on battery on Medium.**
 6. **Frame-time spikes.** p90 reaches 29–33 ms in the armoury, bench drill and FIBUA at 1280×720 while the median is
-   13–16 ms. Look for shader compilation and garbage collection during play.
+   13–16 ms. Look for shader compilation and garbage collection during play. **Open; p90 is still close to the
+   limit in several scenes.**
 7. **Complete the 1920×1080 baseline** on a quiet machine (no other work during the run) once the optimisations above
-   are in, so before-and-after numbers come from the same method.
+   are in, so before-and-after numbers come from the same method. **Open: Phase 14 got 3 valid 1920×1080 runs but
+   only 2 at 1280×720 in each session.**
 
 Every new environment (Phase 4 onwards) is measured with this method and must meet the same budgets.
 
@@ -126,6 +205,10 @@ Every new environment (Phase 4 onwards) is measured with this method and must me
 | File | What it is |
 |---|---|
 | `baseline-2026-12-14-low.json` | **Official Phase 0 baseline, 1280×720 only** |
+| `final-2026-12-15-low-session1.incomplete.json` | Phase 14, Low, baseline protocol: 1280×720 2 of 3 valid, 1920×1080 3 of 3 valid |
+| `final-2026-12-15-low-session2-720p.incomplete.json` | Phase 14, Low, baseline protocol at 1280×720 only: 2 of 3 valid |
+| `final-2026-12-15-high.json` | Phase 14, High, one run, 1280×720, mains |
+| `final-2026-12-15-medium-battery-1.json`, `-2.json` | Phase 14, Medium, one run each, 1280×720; on battery, not comparable |
 | `diagnostic-2026-12-14-low-gate-v3-1080p-1of3.json` | Attempt 3, complete record: 1280×720 3 of 3 valid, 1920×1080 1 of 3 valid (incomplete) |
 | `diagnostic-2026-12-14-low-gate-v3.log` | The console output of attempt 3 |
 | `diagnostic-2026-12-14-low-gate-v2-1080p-2of3.json` | Attempt 2: 1280×720 3 of 3 valid (FIBUA runs disagreed by 30%), 1920×1080 2 of 3 valid (incomplete) |

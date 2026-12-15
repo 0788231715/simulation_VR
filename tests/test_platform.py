@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.auth.security import Lockout, hash_password, verify_password
 from app.database.migrate import upgrade
 from app.main import app
-from helpers import PASSWORD, make_user
+from helpers import PASSWORD, make_user, migration_head
 
 
 @pytest.fixture(scope="module")
@@ -41,12 +41,12 @@ def test_legacy_database_is_kept_and_backed_up():
                    " details JSON NOT NULL, created_at DATETIME NOT NULL)")
         db.execute("INSERT INTO training_sessions VALUES (1,'Old','AK-47','test','',50,10,5,50.0,30,'Fail','{}','2026-10-01 08:00:00')")
     r = upgrade("sqlite+aiosqlite:///" + f.as_posix())
-    assert r["legacy"] and r["from"] == "0001" and r["to"] == "0003" and r["backup"]
+    assert r["legacy"] and r["from"] == "0001" and r["to"] == migration_head() and r["backup"]
     with closing(sqlite3.connect(r["backup"])) as db, db:
         assert db.execute("SELECT count(*) FROM training_sessions").fetchone() == (1,)
     with closing(sqlite3.connect(f)) as db, db:
         assert db.execute("SELECT soldier, score, trainee_id FROM training_sessions").fetchall() == [("Old", 50, None)]
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == ("0003",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (migration_head(),)
     assert upgrade("sqlite+aiosqlite:///" + f.as_posix())["backup"] is None   # nothing pending: no new backup
     shutil.rmtree(d, ignore_errors=True)
 

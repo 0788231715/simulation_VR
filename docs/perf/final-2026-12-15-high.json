@@ -1,0 +1,277 @@
+{
+  "machine": {
+    "date": "2026-12-15T16:32:34.480Z",
+    "platform": "win32",
+    "node": "v25.2.0",
+    "onMains": true,
+    "batteryStatus": "2",
+    "batteryPercent": "94",
+    "powerPlan": "Balanced",
+    "gpuDriver": "31.0.101.2121",
+    "cpu": "Intel(R) Core(TM) i5-7300U CPU @ 2.60GHz",
+    "ramGB": 7.9,
+    "otherChromeAtStart": {
+      "processes": 0,
+      "privateMB": 0
+    },
+    "chrome": "158.0.8127.108"
+  },
+  "comparable": true,
+  "settings": {
+    "tier": "high",
+    "runs": 1,
+    "uncapped": true,
+    "pinnedResolution": true,
+    "seed": 1,
+    "weather": "clear",
+    "time": "09:00",
+    "environment": "village",
+    "loadGate": false,
+    "consistency": {
+      "maxSpreadPct": 25,
+      "orMs": 2
+    }
+  },
+  "discarded": [],
+  "errors": [],
+  "budgets": {
+    "medianMs": 20,
+    "p90Ms": 33.4,
+    "drawCalls": 250,
+    "triangles": 500000,
+    "startupMs": 8000,
+    "distMB": 12
+  },
+  "distMB": 10.8,
+  "sizes": {
+    "1280x720": {
+      "gpu": "ANGLE (Intel, Intel(R) HD Graphics 620 (0x00005916) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "runs": [
+        {
+          "scenes": {
+            "armoury": {
+              "load": {
+                "otherCpu": 87,
+                "otherGpu": null,
+                "freeMB": 1839,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 297,
+              "medianMs": 15,
+              "p90Ms": 32.9,
+              "p99Ms": 47.1,
+              "worstMs": 70.8,
+              "fps": 67,
+              "callsMedian": 116,
+              "callsMax": 116,
+              "trisMedian": 205486,
+              "trisMax": 205486,
+              "minScale": 1
+            },
+            "standing targets": {
+              "load": {
+                "otherCpu": 94,
+                "otherGpu": null,
+                "freeMB": 1832,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 256,
+              "medianMs": 19.2,
+              "p90Ms": 33.5,
+              "p99Ms": 40.4,
+              "worstMs": 51.9,
+              "fps": 52,
+              "callsMedian": 173,
+              "callsMax": 173,
+              "trisMedian": 189214,
+              "trisMax": 189214,
+              "minScale": 1
+            },
+            "moving targets": {
+              "load": {
+                "otherCpu": 97,
+                "otherGpu": null,
+                "freeMB": 1738,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 244,
+              "medianMs": 20.5,
+              "p90Ms": 33.8,
+              "p99Ms": 37.2,
+              "worstMs": 50.4,
+              "fps": 49,
+              "callsMedian": 173,
+              "callsMax": 173,
+              "trisMedian": 189214,
+              "trisMax": 189214,
+              "minScale": 1
+            },
+            "bench drill": {
+              "load": {
+                "otherCpu": 100,
+                "otherGpu": null,
+                "freeMB": 1753,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 260,
+              "medianMs": 18.4,
+              "p90Ms": 34.4,
+              "p99Ms": 36.7,
+              "worstMs": 36.9,
+              "fps": 54,
+              "callsMedian": 154,
+              "callsMax": 154,
+              "trisMedian": 185890,
+              "trisMax": 185890,
+              "minScale": 1
+            },
+            "FIBUA, moving through the town": {
+              "load": {
+                "otherCpu": 91,
+                "otherGpu": null,
+                "freeMB": 1712,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 173,
+              "medianMs": 27.5,
+              "p90Ms": 43.9,
+              "p99Ms": 53,
+              "worstMs": 54.2,
+              "fps": 36,
+              "callsMedian": 225,
+              "callsMax": 242,
+              "trisMedian": 372346,
+              "trisMax": 412736,
+              "minScale": 1
+            },
+            "equipment viewer": {
+              "load": {
+                "otherCpu": 98,
+                "otherGpu": null,
+                "freeMB": 1774,
+                "pageInPerS": null,
+                "top": []
+              },
+              "measuredAgain": false,
+              "frames": 1176,
+              "medianMs": 4.2,
+              "p90Ms": 5.3,
+              "p99Ms": 7.3,
+              "worstMs": 13.7,
+              "fps": 238,
+              "callsMedian": 45,
+              "callsMax": 45,
+              "trisMedian": 4508,
+              "trisMax": 4508,
+              "minScale": 1
+            }
+          },
+          "load": {
+            "beforeRun": {
+              "ok": true
+            },
+            "startup": {
+              "otherCpu": 74,
+              "otherGpu": null,
+              "freeMB": 1918,
+              "pageInPerS": null,
+              "top": []
+            }
+          },
+          "startupMs": 4324,
+          "startupSeededMs": 11073,
+          "tier": "high",
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 620 (0x00005916) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "pixels": "1280x720",
+          "session": {
+            "afterRound1": {
+              "g": 219,
+              "t": 48,
+              "heapMB": 96
+            },
+            "afterRound7": {
+              "g": 219,
+              "t": 49,
+              "heapMB": 53
+            }
+          }
+        }
+      ],
+      "summary": {
+        "armoury": {
+          "medianMs": 15,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 67,
+          "p90Ms": 32.9,
+          "callsMax": 116,
+          "trisMax": 205486,
+          "minScale": 1
+        },
+        "standing targets": {
+          "medianMs": 19.2,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 52,
+          "p90Ms": 33.5,
+          "callsMax": 173,
+          "trisMax": 189214,
+          "minScale": 1
+        },
+        "moving targets": {
+          "medianMs": 20.5,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 49,
+          "p90Ms": 33.8,
+          "callsMax": 173,
+          "trisMax": 189214,
+          "minScale": 1
+        },
+        "bench drill": {
+          "medianMs": 18.4,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 54,
+          "p90Ms": 34.4,
+          "callsMax": 154,
+          "trisMax": 185890,
+          "minScale": 1
+        },
+        "FIBUA, moving through the town": {
+          "medianMs": 27.5,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 36,
+          "p90Ms": 43.9,
+          "callsMax": 242,
+          "trisMax": 412736,
+          "minScale": 1
+        },
+        "equipment viewer": {
+          "medianMs": 4.2,
+          "medianSpreadMs": 0,
+          "spreadPct": 0,
+          "fps": 238,
+          "p90Ms": 5.3,
+          "callsMax": 45,
+          "trisMax": 4508,
+          "minScale": 1
+        }
+      }
+    }
+  },
+  "passed": 12,
+  "checks": 16,
+  "complete": true
+}

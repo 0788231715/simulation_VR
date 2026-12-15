@@ -24,6 +24,14 @@ async def init_db():
     import app.models.foundation  # noqa: F401  (registers the tables)
     import app.models.platform  # noqa: F401
     import app.models.session  # noqa: F401
+    import app.models.training  # noqa: F401
+    import app.models.personnel  # noqa: F401
+    import app.models.logistics  # noqa: F401
+    import app.models.support  # noqa: F401
+    import app.models.humanitarian  # noqa: F401
+    import app.models.comms  # noqa: F401
+    import app.models.analytics  # noqa: F401
+    import app.models.overview  # noqa: F401
     from app.database.migrate import upgrade
 
     result = await asyncio.to_thread(upgrade, settings.database_url, settings.backup_before_migrate)

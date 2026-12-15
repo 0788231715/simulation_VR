@@ -3,18 +3,35 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const MODES = { stand: "Standing targets", move: "Moving targets", dis: "Disassemble", asm: "Assemble", test: "Test", fibua: "FIBUA" };
-const ENV = { village: "Village (fictional)", plain: "Plain ground" };
+const ENV = { village: "Village (fictional)", jungle: "Rainforest valley (fictional)", urban: "District town (fictional)", desert: "Arid basin waystation (fictional)", plain: "Plain ground" };
 const STATUS = { serviceable: "Serviceable", unserviceable: "Unserviceable", in_repair: "In repair", retired: "Retired" };
 // Generic record-keeping prompts only; the unit replaces them with its own inspection orders.
 const CHECKS = ["All listed parts present", "Orange inert marking visible", "INERT TRAINING MODEL plate legible", "No visible damage", "Clean"];
+const CATEGORY = { training_aid: "Training aid", communications: "Communications", medical: "Medical", engineering: "Engineering", field: "Field equipment",
+  office: "Office", workshop: "Workshop", vehicle_equipment: "Vehicle equipment", other: "Other" };
+const CONDITION = { good: "Good", fair: "Fair", poor: "Poor" };
+Object.entries(CATEGORY).forEach(([k, v]) => $("qc").appendChild(new Option(v, k)));
+Object.entries(CONDITION).forEach(([k, v]) => $("qcond").appendChild(new Option(v, k)));
 const CSTATUS = { available: "Available", partial: "Partly built", not_built: "Not built" };
 let me = null, exercises = [], trainees = [], items = [], depts = [], curEx = null, curItem = null, liveTimer = 0, resultsTimer = 0;
 const can = p => !!(me && me.permissions && me.permissions[p]);
 const deptName = id => (depts.find(d => d.id === id) || {}).name || "-";
 
+// a thin loading bar while any request has been running for more than 250 ms
+let pending = 0, busyTimer = 0;
+function busy(d) {
+  pending = Math.max(0, pending + d);
+  clearTimeout(busyTimer);
+  if (pending) busyTimer = setTimeout(() => { $("busy").hidden = false; }, 250); else $("busy").hidden = true;
+}
 async function api(path, opt = {}) {
-  const r = await fetch(path, { credentials: "same-origin", headers: opt.body ? { "Content-Type": "application/json" } : {}, ...opt,
-    body: opt.body ? JSON.stringify(opt.body) : undefined });
+  busy(1);
+  let r;
+  try {
+    r = await fetch(path, { credentials: "same-origin", headers: opt.body ? { "Content-Type": "application/json" } : {}, ...opt,
+      body: opt.body ? JSON.stringify(opt.body) : undefined });
+  } catch (e) { throw new Error("The server could not be reached. Check the connection and try again."); }
+  finally { busy(-1); }
   if (r.status === 401 && !path.startsWith("/api/auth/login")) { showLogin(); throw new Error("Log in first."); }
   if (!r.ok) {
     let msg = r.statusText;
@@ -36,6 +53,8 @@ const fail = (id, e) => { $(id).textContent = e.message; };
 // ---- login --------------------------------------------------------------------------------------------
 function showLogin() {
   me = null; clearInterval(liveTimer); clearInterval(resultsTimer);
+  if (typeof Comms !== "undefined") Comms.stop();
+  if (typeof Overview !== "undefined") Overview.stop();
   $("login").hidden = false; $("tabs").hidden = true; document.querySelectorAll(".tab").forEach(t => t.hidden = true);
   $("who").textContent = ""; $("outBtn").hidden = $("pwBtn").hidden = true; $("lu").focus();
 }
@@ -59,14 +78,20 @@ async function start() {
   $("who").textContent = (me.display_name || me.username) + " (" + me.role + ")";
   document.querySelector('[data-tab="results"]').textContent = can("results.read_all") ? "Results" : "My results";
   if (can("departments.read")) await loadDepts();
-  tab("results");
+  await Records.load().catch(() => []);
+  const mt = $("modTabs"); mt.textContent = "";
+  Records.modules().forEach(m => { const b = el("button", m); b.type = "button"; b.dataset.tab = "module"; b.dataset.module = m; b.onclick = () => tab("module", m); mt.appendChild(b); });
+  if (typeof Overview !== "undefined") await Overview.start();
+  tab("overview");
+  if (typeof Comms !== "undefined") Comms.start();
   clearInterval(resultsTimer); resultsTimer = setInterval(() => { if (!$("results").hidden) loadResults(); }, 10000);
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
-function tab(name) {
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+function tab(name, mod) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name && (b.dataset.module || "") === (mod || "")));
   document.querySelectorAll(".tab").forEach(t => t.hidden = t.id !== name);
-  ({ results: loadResults, trainees: loadTrainees, exercises: loadExercises, equipment: loadItems, accounts: loadAccounts,
+  if (name === "module") return Records.module($("module"), mod);
+  ({ overview: () => Overview.load(), results: loadResults, trainees: loadTrainees, exercises: loadExercises, equipment: loadItems, accounts: loadAccounts,
      catalogue: loadCatalogue, org: loadOrg, audit: () => loadAudit(false) })[name]();
 }
 
@@ -185,7 +210,10 @@ async function loadItems() {
     const s = el("select"); s.setAttribute("aria-label", "Status"); s.disabled = !can("equipment.manage");
     Object.entries(STATUS).forEach(([k, v]) => s.appendChild(new Option(v, k))); s.value = i.status;
     s.onchange = () => api("/api/equipment/" + i.id, { method: "PATCH", body: { status: s.value } }).then(() => { i.status = s.value; if (curItem && curItem.id === i.id) openItem(i.id); });
-    row(tb, [i.label, $("qk").querySelector('option[value="' + i.kind + '"]')?.text || i.kind, s, i.location,
+    const c = el("select"); c.setAttribute("aria-label", "Condition"); c.disabled = !can("equipment.manage");
+    Object.entries(CONDITION).forEach(([k, v]) => c.appendChild(new Option(v, k))); c.value = i.condition || "good";
+    c.onchange = () => api("/api/equipment/" + i.id, { method: "PATCH", body: { condition: c.value } }).then(() => { i.condition = c.value; }).catch(e => { c.value = i.condition; toast(e.message); });
+    row(tb, [i.label, $("qk").querySelector('option[value="' + i.kind + '"]')?.text || i.kind, CATEGORY[i.category] || i.category || "-", s, c, i.location,
       deptSelect(i.department_id, can("equipment.manage"), v => api("/api/equipment/" + i.id, { method: "PATCH", body: { department_id: v } })),
       button("Records", () => openItem(i.id))])
       .classList.toggle("sel", curItem && curItem.id === i.id);
@@ -193,7 +221,8 @@ async function loadItems() {
 }
 $("qForm").onsubmit = async e => {
   e.preventDefault(); $("qerr").textContent = "";
-  try { await api("/api/equipment", { method: "POST", body: { kind: $("qk").value, label: $("ql").value.trim(), location: $("qloc").value.trim(), department_id: deptValue("qd") } }); $("ql").value = ""; loadItems(); }
+  try { await api("/api/equipment", { method: "POST", body: { kind: $("qk").value, label: $("ql").value.trim(), location: $("qloc").value.trim(), department_id: deptValue("qd"),
+    category: $("qc").value, condition: $("qcond").value } }); $("ql").value = ""; loadItems(); }
   catch (err) { fail("qerr", err); }
 };
 function checklist(list) {

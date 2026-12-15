@@ -14,7 +14,7 @@ from app.database.migrate import BACKEND, alembic_config, upgrade
 from app.main import app
 from app.services import events
 from app.services.permissions import BUILTIN_ROLES, INSTRUCTOR, PERMISSIONS
-from helpers import PASSWORD, db_path, make_user
+from helpers import PASSWORD, db_path, make_user, migration_head
 
 
 def login(username, password=PASSWORD):
@@ -43,12 +43,32 @@ def audit_rows(action):
 
 
 # ---- migration ---------------------------------------------------------------------------------------------
-def test_migration_seed_matches_the_code():
-    spec = importlib.util.spec_from_file_location("m0003", BACKEND / "migrations" / "versions" / "0003_foundation.py")
+def _migration(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    assert {k: (n, d, sorted(p)) for k, (n, d, p) in m.ROLES.items()} == {k: (n, d, sorted(p)) for k, (n, d, p) in BUILTIN_ROLES.items()}
-    assert sorted(m.ALL) == sorted(PERMISSIONS)
+    return m
+
+
+def test_migration_seed_matches_the_code():
+    """0003 seeds the built-in roles; each later migration adds NEW_PERMISSIONS and GRANTS. Together they must equal
+    the code's BUILTIN_ROLES and PERMISSIONS."""
+    versions = sorted((BACKEND / "migrations" / "versions").glob("0*.py"))
+    m = _migration(next(v for v in versions if v.name.startswith("0003")))
+    roles = {k: (n, d, set(p)) for k, (n, d, p) in m.ROLES.items()}
+    perms = set(m.ALL)
+    for v in versions:
+        if v.name[:4] > "0003":
+            later = _migration(v)
+            perms |= set(getattr(later, "NEW_PERMISSIONS", []))
+            for k, (n, d, p) in getattr(later, "ROLES", {}).items():
+                roles[k] = (n, d, set(p))
+            for k, ps in getattr(later, "GRANTS", {}).items():
+                roles[k][2].update(ps)
+            for k, desc in getattr(later, "DESCRIPTIONS", {}).items():
+                roles[k] = (roles[k][0], desc, roles[k][2])
+    assert {k: (n, d, sorted(p)) for k, (n, d, p) in roles.items()} == {k: (n, d, sorted(p)) for k, (n, d, p) in BUILTIN_ROLES.items()}
+    assert sorted(perms) == sorted(PERMISSIONS)
     assert len(m.OPS) == 63 and len(m.TRAINING) == 14
     for row in m.OPS + [(c, None, t, None, s, f, n) for c, t, s, f, n in m.TRAINING]:
         assert row[4] in ("available", "partial", "not_built")
@@ -70,7 +90,7 @@ def test_upgrade_from_0002_keeps_rows_and_rights():
         db.execute("INSERT INTO training_sessions (soldier, weapon, mode, position, score, shots, hits, accuracy, duration_s, rating, details, created_at, trainee_id)"
                    " VALUES ('Old Trainee','AK-47','test','',70,10,7,70.0,30,'Pass','{}','2026-12-01 09:00:00',1)")
     r = upgrade("sqlite+aiosqlite:///" + f.as_posix())
-    assert r["from"] == "0002" and r["to"] == "0003" and r["backup"]
+    assert r["from"] == "0002" and r["to"] == migration_head() and r["backup"]
     with closing(sqlite3.connect(f)) as db:
         assert db.execute("SELECT username, role, department_id FROM users ORDER BY id").fetchall() == [("old_inst", "instructor", None), ("old_tr", "trainee", None)]
         assert db.execute("SELECT name, user_id, department_id FROM trainees").fetchall() == [("Old Trainee", 2, None)]

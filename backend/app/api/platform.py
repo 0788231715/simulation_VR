@@ -287,10 +287,23 @@ async def participation(exercise_id: int, _: Access = Depends(require("exercises
     return {"exercise": ExerciseOut.model_validate(e).model_dump(mode="json"), "trainees": out}
 
 
-@router.get("/exercises/active", response_model=TrainerExercise | None)
+@router.get("/exercises/active", response_model=TrainerExercise | None, response_model_exclude_none=True)
 async def active_exercise(soldier: str = Query(min_length=1, max_length=40), db: AsyncSession = Depends(get_db)):
-    """Used by the trainer (no login): the open exercise this trainee name is assigned to, if any."""
-    return await open_exercise_for(db, soldier)
+    """Used by the trainer (no login): the open exercise this trainee name is assigned to, if any. An exercise
+    launched from a scenario carries the scenario briefing (objectives, safety rules, timed events)."""
+    e = await open_exercise_for(db, soldier)
+    if e is None:
+        return None
+    out = {k: getattr(e, k) for k in ("id", "title", "environment", "time_of_day", "weather", "activities")}
+    if e.scenario_id:
+        from app.models.training import Scenario
+        s = await db.get(Scenario, e.scenario_id)
+        if s is not None:
+            out["briefing"] = {"code": s.code, "title": s.title, "description": s.description, "duration_min": s.duration_min,
+                               "difficulty": s.difficulty, "communications": s.communications,
+                               "objectives": [o.get("text", o["key"]) for o in s.objectives], "safety": s.safety,
+                               "events": [{"at_min": x["at_min"], "text": x["text"]} for x in s.events]}
+    return out
 
 
 async def trainee_by_name(db: AsyncSession, name: str) -> Trainee | None:
@@ -319,6 +332,14 @@ async def _item(db: AsyncSession, a: Access, item_id: int) -> EquipmentItem:
     return i
 
 
+async def _storage(db: AsyncSession, storage_id: int | None):
+    """Phase 8: an asset's storage location must exist (the column has no foreign key: added without a table rebuild)."""
+    if storage_id is not None:
+        from app.models.logistics import StorageLocation
+        if not await db.get(StorageLocation, storage_id):
+            raise HTTPException(404, "Storage location not found.")
+
+
 @router.post("/equipment", response_model=ItemOut, status_code=201)
 async def create_item(body: ItemIn, a: Access = Depends(require("equipment.manage")), db: AsyncSession = Depends(get_db)):
     data = body.model_dump()
@@ -326,6 +347,7 @@ async def create_item(body: ItemIn, a: Access = Depends(require("equipment.manag
         data["department_id"] = a.user.department_id
     await _department(db, data["department_id"])
     a.check(data["department_id"])
+    await _storage(db, data["storage_id"])
     i = EquipmentItem(**data)
     db.add(i)
     try:
@@ -346,6 +368,8 @@ async def update_item(item_id: int, body: ItemPatch, a: Access = Depends(require
     if "department_id" in body.model_fields_set:
         await _department(db, body.department_id)
         a.check(body.department_id)
+    if "storage_id" in body.model_fields_set:
+        await _storage(db, body.storage_id)
     before = audit.snapshot(i)
     _patch(i, body)
     audit.record(db, "equipment.updated", actor=a.user, entity="equipment", entity_id=i.id, before=before, after=audit.snapshot(i),

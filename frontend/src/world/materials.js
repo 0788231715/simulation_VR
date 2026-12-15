@@ -20,7 +20,12 @@ export function setAnisotropy(n) {
 export function tex(id, kind, metres = 1) {
   const key = id + "/" + kind + "/" + metres;
   if (!cache.has(key)) {
-    const t = loader.load("./assets/textures/" + id + "/" + kind + ".jpg");
+    // A missing texture file falls back to a flat neutral texel (recorded by the asset manager) instead of black.
+    const t = loader.load("./assets/textures/" + id + "/" + kind + ".jpg", undefined, undefined, () => {
+      const c = document.createElement("canvas"); c.width = c.height = 2;
+      const x = c.getContext("2d"); x.fillStyle = kind === "nor" ? "#8080ff" : "#9a9a92"; x.fillRect(0, 0, 2, 2);
+      t.image = c; t.needsUpdate = true;
+    });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1 / metres, 1 / metres);
     t.anisotropy = anisotropy;
@@ -91,3 +96,49 @@ export function paint(g, color) {
   g.setAttribute("color", new THREE.BufferAttribute(a, 3));
   return g;
 }
+
+// ---- Materials for the jungle, town and desert environments (Phase 4). Surfaces without a photo texture in
+// public/assets get a texture painted in code (project-owned, nothing downloaded, nothing added to the build).
+function painted(size, draw, metres) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.repeat.set(1 / metres, 1 / metres); t.anisotropy = anisotropy;
+  return keep(t);
+}
+function speckle(x, s, base, cols, n, rMax) {
+  x.fillStyle = base; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < n; i++) {
+    x.globalAlpha = .15 + Math.random() * .35; x.fillStyle = cols[i % cols.length];
+    x.beginPath(); x.arc(Math.random() * s, Math.random() * s, .5 + Math.random() * rMax, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+let extra = null;
+export function extraMaterials() {
+  if (extra) return extra;
+  const concreteTex = painted(256, (x, s) => {
+    speckle(x, s, "#b9b4aa", ["#a29d93", "#cfcac0", "#8f8a80"], 2500, 2);
+    x.strokeStyle = "rgba(70,70,70,.35)"; x.lineWidth = 2; x.strokeRect(1, 1, s - 2, s - 2);   // slab joints
+  }, 2);
+  const asphaltTex = painted(256, (x, s) => speckle(x, s, "#3b3c3e", ["#2c2d2f", "#57585a", "#46474a"], 6000, 1.4), 3);
+  const sandTex = painted(256, (x, s) => speckle(x, s, "#d8b98a", ["#c9a571", "#e6cca0", "#b8925e"], 5000, 1.2), 2);
+  const tentTex = painted(64, (x, s) => { x.fillStyle = "#fff"; x.fillRect(0, 0, s, s); x.fillStyle = "rgba(0,0,0,.06)"; for (let i = 0; i < s; i += 4) x.fillRect(i, 0, 2, s); }, .5);
+  extra = {
+    concrete: new THREE.MeshStandardMaterial({ map: concreteTex, roughness: .92, vertexColors: true }),
+    asphalt: new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: .85 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x23313a, roughness: .12, metalness: .6 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x7c8287, roughness: .45, metalness: .7 }),
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: .5, metalness: .6 }),
+    adobe: new THREE.MeshStandardMaterial({ map: sandTex, roughness: .95, vertexColors: true }),
+    sandstone: pbr({ tex: "rocky_terrain_02", metres: 3, color: 0xc49a6c, fallback: 0xb08a5e }),
+    canvas: new THREE.MeshStandardMaterial({ map: tentTex, roughness: .9, vertexColors: true, side: THREE.DoubleSide }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xfff1c8, emissive: 0xffd58a, emissiveIntensity: 0, roughness: .4 }),   // lit at night (Phase 5)
+    paintMetal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 }),
+  };
+  keep(...Object.values(extra));
+  return extra;
+}
+// The shared building library plus the Phase 4 materials, for Builder(new library)
+export const allMaterials = () => ({ ...materials(), ...extraMaterials() });
