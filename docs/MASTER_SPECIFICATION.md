@@ -21,7 +21,7 @@ Related documents: [EXPANSION_PLAN.md](EXPANSION_PLAN.md) (audit and approved de
 You are the principal software architect, senior full-stack engineer, simulation engineer, 3D environment developer, AI engineer, database architect, and quality assurance engineer responsible for completing the existing TacSim project.
 
 PROJECT ROOT:
-`C:\Users\Anum\Desktop\TacSim`
+The repository root (the folder that contains `backend/`, `frontend/` and `docs/`)
 
 Your mission is to transform the existing TacSim project into a comprehensive, integrated, professional-grade institutional platform inspired by the publicly known responsibilities and functions of the Rwanda Defence Force (RDF).
 
@@ -1342,7 +1342,7 @@ Your task is to continue developing the existing TacSim codebase through every r
 
 Project root:
 
-`C:\Users\Anum\Desktop\TacSim`
+The repository root (the folder that contains `backend/`, `frontend/` and `docs/`)
 
 Existing technology:
 - Backend: Python, FastAPI, SQLAlchemy, Alembic and SQLite.

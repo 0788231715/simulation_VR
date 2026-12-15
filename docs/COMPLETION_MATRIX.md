@@ -465,7 +465,7 @@ No phase from 2 onwards is Verified: that needs the project owner's review and a
 | The 3D trainer page has no Content Security Policy | Low: same origin, no user content shown | Open |
 | Validation errors (422) repeat the submitted value to the same caller | Informational | Accepted (FastAPI default; nothing from other accounts) |
 | Checked and found sound: session cookie (HttpOnly, SameSite=Strict, only a hash stored, logout ends the session on the server), department restrictions, trainee access limited to own records, protected medical and welfare records, audit log has no change or delete route, server errors return a generic message, the dashboard uses no `innerHTML` or `eval` | | Tested |
-| `docs/MASTER_SPECIFICATION.md` contains the author's local folder path (two places) | Privacy (public repository) | Open: not edited (the owner's document). One of the two is already in the pushed commit 3674421, so removing it now does not remove it from the history |
+| `docs/MASTER_SPECIFICATION.md` contains the author's local folder path (two places) | Privacy (public repository) | **Fixed** in the current version (replaced by "the repository root", with the owner's approval); still present in the history of earlier commits |
 
 ### Performance against the budgets (unchanged)
 
