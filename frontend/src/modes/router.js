@@ -11,10 +11,13 @@ import { startTest } from "./test.js";
 import { fibua } from "./fibua.js";
 import { focus } from "../input/focus.js";
 import { explore } from "./explore.js";
+import { fleet } from "../vehicles/fleet.js";
+import { squad } from "../vehicles/squad.js";
 
 export const isRangeMode = m => m === "stand" || m === "move" || m === "test" || m === "fibua";
 
 export function setMode(m) {
+  if (m !== "explore" || st.mode !== "explore") { fleet.exit(true); squad.clear(); }   // leaving Explore (or restarting it)
   st.mode = m; st.step = 0; st.mist = 0; st.msg = ""; st.t0 = performance.now(); st.tEnd = 0; st.tp = -1; st.res = "";
   const isR = isRangeMode(m), isB = m === "dis" || m === "asm";
   groups.range.visible = isR; groups.bench.visible = isB; groups.rack.visible = m === "arm"; groups.town.visible = m === "fibua";

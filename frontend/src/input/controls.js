@@ -1,6 +1,6 @@
 // Keyboard, mouse (with pointer lock for aiming on the range) and gamepad.
 import { st, keys, $ } from "../core/state.js";
-import { explore } from "../modes/explore.js";
+import { explore, exploreKey } from "../modes/explore.js";
 import { snd } from "../core/audio.js";
 import { POS, WEAPONS } from "../data/weapons.js";
 import { renderer, cam, groups, raycaster, v1, v2, setFov } from "../render/scene.js";
@@ -41,6 +41,7 @@ export function setupControls() {
     if (viewer.open) { if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault(); return; }   // the viewer has its own keys
     if (e.code === "KeyV" && !renderer.xr.isPresenting) { viewer.show(st.held); return; }
     if (e.code === "KeyE" && st.mode === "explore") { explore.use(); return; }
+    if (st.mode === "explore" && !e.repeat && ["KeyF", "KeyG", "KeyB", "KeyY", "KeyU", "KeyT"].includes(e.code) && exploreKey(e.code)) return;
     if (e.code === "KeyQ" || e.code === "KeyE") focus.move(e.code === "KeyQ" ? -1 : 1);
     if ((e.code === "Enter" || e.code === "NumpadEnter") && focus.choose()) e.preventDefault();
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();

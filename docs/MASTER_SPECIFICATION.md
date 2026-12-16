@@ -8,6 +8,7 @@ TacSim. Nothing here is replaced silently: later specifications are added as new
 | A. Complete RDF-inspired defence institutional platform (current master specification) | 2026-12-14 | Active |
 | B. RDF-oriented military operations, environments and soldier life expansion (original expansion specification) | 2026-12-14 | Active; its requirements remain in force and are included in Part A's scope |
 | C. Master development execution prompt: complete Phases 2–14 (execution rules for Part A's phases) | 2026-12-14 | Active; governs how Parts A and B are built |
+| D. 3D battlefield: lifelike forests, squad orders, AI and player-controlled vehicles | 2026-12-16 | Active |
 
 Related documents: [EXPANSION_PLAN.md](EXPANSION_PLAN.md) (audit and approved decisions),
 [TECHNICAL_PLAN.md](TECHNICAL_PLAN.md) (technical roadmap and decisions).
@@ -2207,3 +2208,39 @@ Do not commit or push without my explicit approval.
 Do not claim completion without evidence.
 
 Your priority is to finish the actual platform.
+
+---
+
+# Part D — 3D battlefield: forests, squad orders, vehicles (2026-12-16)
+
+## The owner's request (word for word)
+
+> remember all things which can help to have all system in 3d and controllable and also add more natural environment in different exercises so that you can see the jungle with forest and all type of jungle and different kind of tree as it is video taken of some real places and add some drones,helicopter and other vehicles of military moving so that soldier can be aware of the battle at 100% sometimes this vehicles might be used by AI and other by us where i can use one of them on battle and all units how they support each other and way of giving follower the orders please maximize them
+
+## Decisions (owner, 2026-12-16)
+
+| Question | Decision |
+|---|---|
+| Build order | (1) Forests, jungle types and tree variety; (2) orders to followers and units supporting each other; (3) AI-driven drones, helicopters and ground vehicles moving in the battle; (4) the trainee controlling them |
+| Realism on the Intel HD 620 | Low stays within the budgets (Part A §19); denser, richer forests and more vehicles on Medium and High |
+| Assets | A mix: shapes built in code, plus a few small downloaded CC0 photo textures where they make the biggest difference |
+| What the trainee can control | All three: observation drone, ground vehicle and helicopter |
+
+Constraints carried over: places, units and vehicles are generic and fictional (Part B); orders are game-level
+commands (follow, hold, move to, take cover, regroup), not real attack procedures; every existing feature is kept.
+
+## Follow-up request (owner, 2026-12-16, word for word)
+
+> continue where you were please by adding more terrain, forrest and other online features which can make each and everything works well and logic to look as real remember to add all Aerial and unmanned vehicle as military do and all kind of vehicles we use in military like armour or anti-tank and ambulance and also on transport you know so go on and make them work so that everyone can be familiar with real life of soldier
+
+## Progress (2026-12-16)
+
+All four stages are built; the details are in [VEHICLES.md](VEHICLES.md).
+
+| Stage | Status |
+|---|---|
+| 1. Forests and tree variety | Five forest types in the rainforest valley; a new savannah training area (acacia woodland, euphorbia hills, gallery forest, papyrus, tall grass, termite mounds) |
+| 2. Orders and mutual support | Squad of four in Explore: follow/hold, move by bounds, take cover, regroup, mount/dismount; sector reports; the medic treats casualties |
+| 3. AI vehicles | Quadcopter, surveillance UAV, utility, medevac and reconnaissance helicopters, tank, APC, anti-tank vehicle, ambulance, troop truck, tanker, patrol vehicle; convoys, overwatch, circuits, casualty evacuation |
+| 4. Trainee control | Any vehicle or aircraft can be taken over (E), the trainee's own drone (U), the UAV from the ground control station; chase, seat and sensor views |
+

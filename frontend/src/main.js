@@ -11,6 +11,10 @@ import { viewer } from "./equipment/viewer.js";
 import { focus } from "./input/focus.js";
 import { fibua } from "./modes/fibua.js";
 import { explore } from "./modes/explore.js";
+import { fleet } from "./vehicles/fleet.js";
+import { squad } from "./vehicles/squad.js";
+import { radio } from "./vehicles/radio.js";
+import { VEHICLES } from "./vehicles/catalogue.js";
 import { setMode } from "./modes/router.js";
 import { TacAPI } from "./net/api.js";
 import { hud } from "./ui/panel.js";
@@ -177,7 +181,11 @@ renderer.setAnimationLoop(now => {
     if (gp.pad && !vp) { mx += deadzone(gp.pad.axes[0]); mz += deadzone(gp.pad.axes[1]); }
     if (vp) { const [a, b] = xrMove(); mx += a; mz += b; }
     explore.update(dt, mx, mz, keys.ShiftLeft || keys.ShiftRight);
-  }
+    fleet.update(dt, t, { mx, mz }, gp.pad && !vp ? gp : null);   // vehicles: the AI, and the one the trainee drives or flies
+    const pv = fleet.player, remote = pv && (pv.type === "quad" || pv.type === "uav"), me = pv && !remote ? pv.s : (fleet.onFoot || rig.position);
+    const env = world.env;
+    if (env) squad.update(dt, { x: me.x, z: me.z, yaw: pv && !remote ? pv.s.yaw : (fleet.onFoot ? fleet.onFoot.yaw : st.yaw), onPath: !!env.roadAt(me.x, me.z) }, eye);
+  } else fleet.update(dt, t);
   if (st.rel > 0) { st.rel -= dt; if (st.rel <= 0) { st.ammo = st.w.mag; hud(); } }
   updateTest(dt);
   if ((keys.Space || gp.B(7) || mouse.firing) && groups.range.visible && st.acked) { cam.getWorldPosition(v1); cam.getWorldDirection(v2); fire(v1, v2); }
@@ -197,6 +205,7 @@ renderer.setAnimationLoop(now => {
 
 // Read-only handle for tests and for checking the scene from the browser console.
 window.TacSim = { st, rig, cam, fibua, villagers, population, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment, explore,
+  fleet, squad, radio, VEHICLES,
   loadEnvironment: chooseEnvironment, envLoading: () => world.loading, environments, conditions, nightLightState, terrainWet };
 
 connectSharedBoard();

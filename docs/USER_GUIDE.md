@@ -20,11 +20,20 @@ approved standards.
    the button means the instructions have a new message (a result or a warning). To keep the menu open, untick
    **Hide menu during exercises** in the settings (remembered on this device).
 3. **Settings** holds the quality tier (Low for laptops with integrated graphics, Medium, High), the environment
-   (village, rainforest valley, district town, arid basin, plain ground), weather, time and speed of the day.
+   (village, rainforest valley, district town, arid basin, savannah training area, plain ground), weather, time and
+   speed of the day.
 4. Keyboard, gamepad and touch work for the drills and the equipment viewer. In Explore: walk with WASD (Shift
    faster) or a gamepad's left stick, look with the mouse or the arrow keys, and press E when a **Use (E)** prompt
    appears.
-5. Results are saved to the server when you finish; opened as a file without a server, best scores stay in the
+5. **Squad and vehicles in Explore** (details in [VEHICLES.md](VEHICLES.md)). Four soldiers follow you. Orders: **F**
+   follow or hold, **G** move to where you look (by bounds: one pair moves while the other watches), **B** take cover,
+   **Y** regroup in all-round defence. Drones, a surveillance UAV, helicopters, a tank, an armoured personnel
+   carrier, an anti-tank vehicle, an ambulance, trucks and a patrol vehicle work around you. Press **E** next to a
+   stopped vehicle or a landed helicopter to take it over, **U** to fly your own drone, **T** to change the view.
+   Drive with W/S and A/D; aircraft climb with Space and descend with X. The map at the bottom right shows
+   vehicles, your squad, the landing zone (H), the aid post (+) and training casualties (orange). The radio panel
+   at the bottom left says what every unit is doing.
+6. Results are saved to the server when you finish; opened as a file without a server, best scores stay in the
    browser.
 
 ## The dashboard

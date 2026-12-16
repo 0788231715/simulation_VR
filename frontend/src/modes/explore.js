@@ -6,6 +6,11 @@ import { rig } from "../render/scene.js";
 import { world } from "../world/environmentManager.js";
 import { conditions } from "../world/conditions.js";
 import { nearestCharacter, talkTo } from "../characters/population.js";
+import { fleet } from "../vehicles/fleet.js";
+import { squad } from "../vehicles/squad.js";
+import { radio } from "../vehicles/radio.js";
+import { cam } from "../render/scene.js";
+import { Vector3 } from "three";
 
 const SPAWN = { village: [0, 46], plain: [0, 20] };
 export const explore = {
@@ -19,6 +24,8 @@ export const explore = {
     st.yaw = 0; st.pitch = 0;
     this.log = []; this.near = null; this.distance = 0;
     this.record("start", "Started exploring " + (env ? env.info.name : "the environment"));
+    // Part D: the vehicles of the area and the trainee's squad (they stay until the environment or the mode changes)
+    if (env) { radio.clear(); fleet.ensure(env); squad.start(env, x, z, st.yaw); squad.casualties = fleet.casualties; }
   },
   record(type, text) { this.log.push({ t: +((performance.now() - st.t0) / 1000).toFixed(1), type, text }); if (this.log.length > 200) this.log.shift(); },
 
@@ -26,6 +33,11 @@ export const explore = {
   update(dt, mx, mz, run) {
     const env = world.env;
     if (!env) return;
+    if (fleet.player) {   // driving or flying: the fleet moves the view; only the prompt is kept up to date
+      const msg = fleet.playerUsePrompt();
+      if (msg !== this.vehicleMsg) { this.vehicleMsg = msg; this.near = null; showPrompt(msg ? { vehicle: msg } : null, env); }
+      return;
+    }
     const len = Math.hypot(mx, mz);
     if (len > .05) {
       // pace: surface, mud, puddles, wading, darkness and visibility from the environmental simulation (Phase 5)
@@ -34,6 +46,7 @@ export const explore = {
       let nx = rig.position.x + (Math.cos(yw) * mx + Math.sin(yw) * mz) * k;
       let nz = rig.position.z + (-Math.sin(yw) * mx + Math.cos(yw) * mz) * k;
       ({ x: nx, z: nz } = env.collide(nx, nz, .35));                // slide along walls, trunks and tanks
+      ({ x: nx, z: nz } = fleet.collide(nx, nz, .35));              // and around vehicles
       if (this.canStand(env, nx, nz)) {
         this.distance += Math.hypot(nx - rig.position.x, nz - rig.position.z);
         rig.position.x = nx; rig.position.z = nz;
@@ -42,8 +55,10 @@ export const explore = {
     const gy = env.height(rig.position.x, rig.position.z);
     rig.position.y += (gy - rig.position.y) * Math.min(1, dt * 10);   // follow the ground smoothly
     // the nearest interaction point, or else the nearest character (Phase 7) within reach
-    const p = env.nearestInteraction(rig.position.x, rig.position.z, 1.2) || nearestCharacter(rig.position.x, rig.position.z, 2);
-    if (p !== this.near) { this.near = p; showPrompt(p, env); }
+    const vmsg = fleet.usePrompt(rig.position.x, rig.position.z);
+    const p = env.nearestInteraction(rig.position.x, rig.position.z, 1.2) || (vmsg ? null : nearestCharacter(rig.position.x, rig.position.z, 2));
+    if (!p && vmsg) { if (vmsg !== this.vehicleMsg || this.near) { this.vehicleMsg = vmsg; this.near = null; showPrompt({ vehicle: vmsg }, env); } }
+    else if (p !== this.near || this.vehicleMsg) { this.near = p; this.vehicleMsg = ""; showPrompt(p, env); }
     this.t = (this.t || 0) - dt;
     if (this.t <= 0) { this.t = .4; this.info = describe(env); task(); }
   },
@@ -63,7 +78,14 @@ export const explore = {
 
   use() {
     const env = world.env;
-    if (!env || !this.near) return null;
+    if (!env) return null;
+    // vehicles first (get in or out, load or hand over a casualty, the UAV ground control station)
+    if (fleet.player || (!this.near && fleet.usePrompt(rig.position.x, rig.position.z))) {
+      const m = fleet.use(rig.position.x, rig.position.z);
+      if (m) { this.record("vehicle", m); this.vehicleMsg = null; showPrompt(fleet.player ? { vehicle: fleet.playerUsePrompt() || m } : null, env, fleet.player ? "" : m); }
+      return m;
+    }
+    if (!this.near) return null;
     if (this.near.category) {                                   // a character: talk
       const t = talkTo(this.near, rig.position);
       if (t) { this.record("talk", t.text); showPrompt(this.near, env, t.text); }
@@ -88,9 +110,14 @@ function showPrompt(p, env, done = "") {
   const el = $("usePrompt");
   if (!el) return;
   if (!p) { el.hidden = true; return; }
-  const person = !!p.category, state = person ? null : env.state.interactions[p.id];
   el.hidden = false;
   el.textContent = "";
+  if (p.vehicle) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "E"; b.onclick = () => explore.use();
+    const span = document.createElement("span"); span.textContent = " " + (done || p.vehicle);
+    el.append(b, span); return;
+  }
+  const person = !!p.category, state = person ? null : env.state.interactions[p.id];
   const b = document.createElement("button"); b.type = "button"; b.textContent = person ? "Talk (E)" : "Use (E)"; b.onclick = () => explore.use();
   const span = document.createElement("span");
   span.textContent = " " + (person ? done || p.name + " (" + p.label + ")" : p.label + ": " + (done || p.prompt + (state ? " (now " + state + ")" : "")));
@@ -103,12 +130,41 @@ function task() {
   t.style.display = "block";
   t.textContent = "";
   const h = document.createElement("b"); h.textContent = "Explore: " + (world.env ? world.env.info.name : "");
-  const p = document.createElement("div"); p.textContent = "WASD to walk, Shift to walk faster, mouse or arrow keys to look. Range danger areas, deep water and steep slopes cannot be entered. E uses the point in front of you or talks to the person next to you.";
+  const p = document.createElement("div"); p.textContent = "WASD to walk, Shift to walk faster, mouse or arrow keys to look. Range danger areas, deep water and steep slopes cannot be entered. E uses the point in front of you, talks to the person next to you or gets you into a vehicle. Your squad: F follow or hold, G move to where you look, B take cover, Y regroup. U launches your drone; T changes the view in a vehicle. The map (bottom right) shows vehicles, your squad, the landing zone (H), the aid post (+) and casualties (orange).";
   const i = document.createElement("div"); i.textContent = explore.info;
   const last = explore.log.slice(-3).map(l => { const d = document.createElement("div"); d.className = "keys"; d.textContent = l.t + " s: " + l.text; return d; });
   t.append(h, p, i, ...last);
 }
 export { task as exploreTask };
+
+// The point on the ground the trainee is looking at (up to 300 m), for "move to" orders
+const _o = new Vector3(), _d = new Vector3();
+export function lookPoint(env = world.env) {
+  cam.getWorldPosition(_o); cam.getWorldDirection(_d);
+  for (let k = 2; k <= 300; k += 2) {
+    const x = _o.x + _d.x * k, y = _o.y + _d.y * k, z = _o.z + _d.z * k;
+    if (y <= env.height(x, z)) return { x, z };
+  }
+  const l = Math.hypot(_d.x, _d.z) || 1;
+  return { x: _o.x + _d.x / l * 60, z: _o.z + _d.z / l * 60 };
+}
+
+// Squad orders and vehicle keys in Explore (from the keyboard and the order buttons)
+export function exploreKey(code) {
+  const env = world.env; if (!env || st.mode !== "explore") return false;
+  const msg = m => { if (m) { explore.record("order", m); } return true; };
+  if (code === "KeyT") return msg(fleet.cycleView());
+  if (code === "KeyU") return msg(fleet.launchDrone());
+  if (fleet.player) return false;
+  if (code === "KeyF") return msg(squad.command("toggle", { facing: st.yaw }));
+  if (code === "KeyG") { const p = lookPoint(env); return msg(squad.command("move", { where: p, facing: st.yaw })); }
+  if (code === "KeyB") return msg(squad.command("cover", { facing: st.yaw }));
+  if (code === "KeyY") return msg(squad.command("regroup", { facing: st.yaw }));
+  return false;
+}
+
+// Radio messages go into the Explore log (the after-action record)
+radio.on(m => { if (st.mode === "explore") explore.record("radio", m.from + ": " + m.text); });
 
 // Conditions changes (rain, flooding, nightfall ...) go into the Explore log while exploring
 conditions.onEvent(item => { if (st.mode === "explore") explore.record("conditions", item.text); });

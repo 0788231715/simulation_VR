@@ -12,6 +12,7 @@ export const PROFILES = {
   jungle: { birds: 2.2, crickets: 2, windBase: .02, insects: .05, hum: 0, gusts: 0 },
   urban: { birds: .35, crickets: .3, windBase: .03, insects: 0, hum: .09, gusts: 0 },
   desert: { birds: .08, crickets: .25, windBase: .08, insects: 0, hum: 0, gusts: .16 },
+  savannah: { birds: .8, crickets: 1.6, windBase: .06, insects: .03, hum: 0, gusts: .08 },
 };
 // Positional voices: a source of this kind gets louder as the listener comes near (Phase 3 location sounds)
 const VOICES = {

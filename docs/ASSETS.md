@@ -5,6 +5,7 @@ Every asset in TacSim is listed here with its source and licence. Add a row befo
 ## Textures (`frontend/public/assets/textures/`)
 
 Downloaded from Poly Haven at 1K resolution (colour `diff.jpg` and OpenGL normal `nor.jpg`), recompressed as JPEG (quality 80–85).
+The forest textures added on 2026-12-16 are colour only, resized to 512 px (bark) or 1K (ground) to keep the trainer download small.
 CC0 means public domain: no attribution is required, but authors are credited here anyway.
 
 | Texture | Used for | Author(s) | Source | Licence |
@@ -18,6 +19,11 @@ CC0 means public domain: no attribution is required, but authors are credited he
 | `rusty_corrugated_iron` | Rusty corrugated iron roofs | Charlotte Baglioni | [https://polyhaven.com/a/rusty_corrugated_iron](https://polyhaven.com/a/rusty_corrugated_iron) | CC0 1.0 |
 | `weathered_brown_planks` | Doors, shutters, veranda posts | Dimitrios Savva, Rico Cilliers | [https://polyhaven.com/a/weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | CC0 1.0 |
 | `white_rough_plaster` | Plaster surface relief (normal map only) | Rob Tuytel | [https://polyhaven.com/a/white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) | CC0 1.0 |
+| `bark_brown_02` | Dark tropical bark: rainforest canopy trees, strangler figs, stilt-root trees (colour only, 512 px) | Rob Tuytel | [https://polyhaven.com/a/bark_brown_02](https://polyhaven.com/a/bark_brown_02) | CC0 1.0 |
+| `bark_platanus` | Pale mottled bark: emergent rainforest giants (colour only, 512 px) | Dimitrios Savva | [https://polyhaven.com/a/bark_platanus](https://polyhaven.com/a/bark_platanus) | CC0 1.0 |
+| `moss_wood` | Moss-covered trunks in the cloud forest, fallen logs (colour only, 512 px) | Rob Tuytel | [https://polyhaven.com/a/moss_wood](https://polyhaven.com/a/moss_wood) | CC0 1.0 |
+| `forest_leaves_03` | Rainforest floor leaf litter (terrain, colour only, 1K) | Rob Tuytel, Dimitrios Savva | [https://polyhaven.com/a/forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) | CC0 1.0 |
+| `brown_mud_leaves_01` | Swamp and stream-bank mud with leaves (terrain, colour only, 1K) | Rob Tuytel | [https://polyhaven.com/a/brown_mud_leaves_01](https://polyhaven.com/a/brown_mud_leaves_01) | CC0 1.0 |
 
 ## Characters and animation (`frontend/public/assets/characters/`)
 
@@ -41,6 +47,10 @@ no clothing models are used. The rifle carried by characters is the project's ow
 | Houses, shops, kitchen annexes, water tanks | `frontend/src/world/buildings.js` |
 | Banana, eucalyptus, broadleaf and grass leaf textures and plants | `frontend/src/world/vegetation.js` |
 | Ground texture of the plain training ground | `frontend/src/render/environment.js` |
+| Tree and plant species (rainforest, cloud forest, bamboo, swamp, savannah: acacia, euphorbia, papyrus, tall grass) | `frontend/src/world/trees.js` |
+| Savannah training area and forward base (fictional, seeded); its selection-screen preview `public/previews/savannah.jpg` is a screenshot of the trainer | `frontend/src/world/environments/savannah.js` |
+| Military vehicles and aircraft (generic shapes; green medical cross, not the Red Cross emblem) | `frontend/src/vehicles/models.js` |
+| Engine and rotor sound (synthesised) | `frontend/src/vehicles/fleet.js` |
 | Ambient sound (wind, birds, crickets, rain) | `frontend/src/core/ambience.js` |
 | Inert training models of the equipment (named part groups, INERT TRAINING MODEL plate) | `frontend/src/equipment/models.js` |
 | Equipment viewer studio lighting (three.js RoomEnvironment, MIT) | `frontend/src/equipment/viewer.js` |

@@ -42,7 +42,7 @@ parts ("An Application Control policy has blocked this file"). Install it withou
 
 ```powershell
 cd frontend
-node --test tests/sim.test.mjs tests/engine.test.mjs tests/envsim.test.mjs
+node --test tests/sim.test.mjs tests/engine.test.mjs tests/envsim.test.mjs tests/vehicles.test.mjs
 ```
 
 No browser or server needed: weather and time-of-day simulation, the environment engine (zones, paths, collision,
@@ -57,7 +57,8 @@ Needs the built trainer (`npm run build` in `frontend/`), the server running, Go
 |---|---|
 | `smoke.mjs` | Every mode: armoury, the drills, ranges, FIBUA, equipment viewer, results, offline scores |
 | `engine.mjs` | Environment engine: zones, walking and ground following, collision, interaction, save and restore, unloading on switch |
-| `environments.mjs` | Village, jungle, urban and desert: loading, switching, unloading, selection screen |
+| `environments.mjs` | Jungle, urban, desert and savannah: loading, switching, unloading, selection screen |
+| `vehicles.mjs` | Part D, per environment (`ENVS`, default savannah, village, jungle): the fleet is built and moves, squad orders, the trainee's drone, driving a vehicle, flying a helicopter, the medic going to a casualty, radio log, draw calls and triangles with the fleet shown |
 | `characters.mjs` | People: roles, schedules, navigation, movement states, interaction, distance handling |
 | `conditions.mjs` | Weather, time of day, lighting, effects on visibility and movement |
 | `persist.mjs` | Settings and offline scores survive a reload; damaged stored values fall back to defaults |

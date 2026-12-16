@@ -65,6 +65,7 @@ export const MIX = {
   jungle: { trainee: .5, instructor: .15, medic: .1, engineer: .15, logistics: .1 },
   urban: { civilian: .5, staff: .15, medic: .1, vendor: .15, engineer: .1 },
   desert: { logistics: .3, engineer: .2, staff: .2, civilian: .2, medic: .1 },
+  savannah: { trainee: .4, instructor: .1, medic: .15, engineer: .15, logistics: .2 },
 };
 const GIVEN = ["Amani", "Baraka", "Chiku", "Dalia", "Eno", "Femi", "Gita", "Hasani", "Ines", "Jomo", "Kesi", "Lado", "Mira", "Nuru", "Oren", "Pili", "Rafi", "Sana", "Tumi", "Wema", "Yara", "Zawadi"];
 const FAMILY = ["Abara", "Bentu", "Cira", "Doma", "Eluo", "Faro", "Gemo", "Hali", "Iru", "Kato", "Lemi", "Moro", "Nyeri", "Sefu"];

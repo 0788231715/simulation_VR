@@ -10,12 +10,14 @@ import * as village from "./environments/village.js";
 import * as jungle from "./environments/jungle.js";
 import * as urban from "./environments/urban.js";
 import * as desert from "./environments/desert.js";
+import * as savannah from "./environments/savannah.js";
 
 const fromModule = m => ({ info: m.info, profile: m.profile, spawn: m.spawn, build: ctx => m.build(ctx) });
 defineEnvironment(fromModule(village));
 defineEnvironment(fromModule(jungle));
 defineEnvironment(fromModule(urban));
 defineEnvironment(fromModule(desert));
+defineEnvironment(fromModule(savannah));
 defineEnvironment({
   info: { id: "plain", name: "Plain training ground (original)", note: "Simulated environment",
     summary: "The original flat grass training ground with the range.", climate: "Mild", size: "200 x 200 m", features: ["Range"] },

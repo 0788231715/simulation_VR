@@ -1,6 +1,6 @@
 // SIMULATED ENVIRONMENT: montane rainforest valley (fictional; not a real place).
-// Steep forested ridges around a valley with a rocky stream, layered forest (emergent trees, mid canopy,
-// tree ferns, shrubs, vines, ground ferns), fallen logs and mossy boulders, a footpath with a timber footbridge
+// Steep forested ridges around a valley with a rocky stream and five forest types (lowland rainforest, montane
+// cloud forest, bamboo, swamp forest, regrowth; species in world/trees.js), fallen logs and mossy boulders, a footpath with a timber footbridge
 // and a small field-training camp in a clearing. The stream is a level-controlled water body: Phase 5 raises it
 // after heavy rain, and the navigation grid and walkable ground follow.
 import * as THREE from "three";
@@ -10,8 +10,10 @@ import { buildTerrain } from "../terrain.js";
 import { Builder, place, at, shell, addWalls, gableRoof, gable } from "../buildings.js";
 import { allMaterials, boxGeo } from "../materials.js";
 import { RoadNetwork } from "../roads.js";
-import { instanced, mtx, crossedCards, leafMaterial, foliageTex, tuftTex, bananaLeaf, bananaLeafTex } from "../vegetation.js";
-import { lineDist, stripPolygon, smoothLine, scatter, logGeo, trunkGeo, rocks } from "./common.js";
+import { instanced, mtx, crossedCards, leafMaterial, foliageTex, tuftTex } from "../vegetation.js";
+import { plant, barkMaterial } from "../trees.js";
+import { quality } from "../../render/quality.js";
+import { lineDist, stripPolygon, smoothLine, scatter, logGeo, rocks } from "./common.js";
 
 export const info = {
   id: "jungle",
@@ -81,8 +83,8 @@ export const profile = {
 export const spawn = [40, -34];
 
 const PALETTE = [
-  { a: 0x5a4a32, b: 0x4a5a30, scale: .12, tex: "leafy_grass", texMetres: 3 },              // leaf litter and low herbs
-  { a: 0x4a3626, b: 0x5a4430, scale: .2, tex: "red_laterite_soil_stones", texMetres: 3 },  // mud
+  { a: 0x76603e, b: 0x5a6a34, scale: .12, tex: "forest_leaves_03", texMetres: 3, detail: .6 }, // leaf litter and low herbs
+  { a: 0x4a3626, b: 0x5a4430, scale: .2, tex: "brown_mud_leaves_01", texMetres: 3 },       // mud with fallen leaves
   { a: 0x8a6244, b: 0x9a7050, scale: .3, tex: "red_laterite_soil_stones", texMetres: 2.5 },// packed-earth path
   { a: 0x3f6a26, b: 0x527a30, scale: .15, tex: "leafy_grass", texMetres: 2 },              // moss
   { a: 0x7a7a70, b: 0x8a8678, scale: .2, tex: "rocky_terrain_02", texMetres: 3 },          // rock
@@ -147,67 +149,79 @@ export function* build(ctx) {
   ctx.lamp({ id: "hut-lamp", kind: "building", x: CAMP.x + 8, y: CAMP.h + 2.2, z: CAMP.z - 8, range: 8 });
   yield "Camp";
 
-  // ----- Forest: emergent trees, mid canopy, tree ferns, shrubs, vines, ground ferns, logs, boulders
+  // ----- Forest types (Part D): the valley holds five kinds of tropical forest, each with its own species mix.
+  //   lowland rainforest (valley floor and lower slopes): emergent giants, mid canopy, strangler figs, palms, lianas
+  //   montane cloud forest (high ridges): mossy podocarp conifers hung with beard moss, tree ferns
+  //   bamboo forest (patches on the slopes): dense clumps of bamboo
+  //   swamp forest (low ground along the stream): stilt-root trees, raffia palms, giant herbs
+  //   regrowth (around the camp clearing): palms, tree ferns, young canopy trees, flowering shrubs
+  // Density follows the quality tier: Low keeps the frame budget on integrated graphics, Medium and High are denser.
   const B = { x0: -260, z0: -260, x1: 260, z1: 260 };
   const open = (x, z, clear = 2) => paths.dist(x, z) > clear && streamDist(x, z) > 7.5 && campDist(x, z) > CAMP.r + 2;
-  const emergent = scatter(rnd, 380, B, (x, z) => open(x, z, 4) && slopeAt(x, z) < .9, 14);
-  const canopy = scatter(rnd, 1300, B, (x, z) => open(x, z, 3) && slopeAt(x, z) < 1.1, 6);
-  const ferns = scatter(rnd, 700, B, (x, z) => open(x, z, 1.5) && noise(x * .03, z * .03) > .35, 3);
-  const shrubs = scatter(rnd, 1600, { x0: -180, z0: -180, x1: 180, z1: 180 }, (x, z) => open(x, z, 1.2), 2.2);
-  const ground = scatter(rnd, 6000, { x0: -140, z0: -140, x1: 140, z1: 140 }, (x, z) => paths.dist(x, z) > .6 && streamDist(x, z) > 6 && campDist(x, z) > CAMP.r - 4);
+  const hs = [];
+  for (let x = -250; x <= 250; x += 10) for (let z = -250; z <= 250; z += 10) hs.push(height(x, z));
+  hs.sort((a, b) => a - b);
+  const CLOUD_H = hs[Math.floor(hs.length * .78)];   // the highest fifth of the valley is cloud forest
+  const forestType = (x, z) => {
+    if (height(x, z) > CLOUD_H) return "cloud";
+    if (streamDist(x, z) < 30 && height(x, z) < 5) return "swamp";
+    if (campDist(x, z) < CAMP.r + 40) return "regrowth";
+    if (fbm(x * .007 + 40, z * .007 - 9, 2) > .6) return "bamboo";
+    return "lowland";
+  };
+  ctx.zone({ id: "forest-types", kind: "area", label: "Forest types: lowland rainforest, cloud forest, bamboo, swamp forest, regrowth", shape: { type: "rect", x0: -250, z0: -250, x1: 250, z1: 250 }, props: { types: ["lowland", "cloud", "bamboo", "swamp", "regrowth"] } });
+  group.userData.forestType = forestType;   // which forest type a point is in (for scenarios and tests)
+  const D = { low: .5, medium: 1, high: 1.35 }[quality.tier] ?? .5, rich = quality.tier !== "low";
+  const n = k => Math.round(k * D);
+  const inType = (types, clear = 3, maxSlope = 1.1) => (x, z) => open(x, z, clear) && slopeAt(x, z) < maxSlope && types.includes(forestType(x, z));
+  const S = {
+    giant: scatter(rnd, n(300), B, inType(["lowland"], 4, .9), 15),
+    canopy: scatter(rnd, n(1000), B, inType(["lowland", "regrowth", "swamp"]), 6),
+    fig: scatter(rnd, n(50), B, inType(["lowland"], 4, .8), 30),
+    palm: scatter(rnd, n(320), B, inType(["lowland", "regrowth", "swamp"], 2), 7),
+    treeFern: scatter(rnd, n(650), B, (x, z) => open(x, z, 1.5) && (forestType(x, z) === "cloud" || noise(x * .03, z * .03) > .35), 3),
+    bamboo: scatter(rnd, n(260), B, inType(["bamboo"], 3, 1.2), 4.5),
+    stilt: scatter(rnd, n(170), B, inType(["swamp"], 3), 6),
+    conifer: scatter(rnd, n(420), B, inType(["cloud"], 3, 1.3), 7),
+  };
+  if (rich) Object.assign(S, {
+    giantHerb: scatter(rnd, n(900), { x0: -160, z0: -160, x1: 160, z1: 160 }, (x, z) => open(x, z, 1.2) && forestType(x, z) !== "cloud", 2.5),
+    flowers: scatter(rnd, n(450), { x0: -130, z0: -130, x1: 130, z1: 130 }, (x, z) => open(x, z, 1) && ["regrowth", "lowland"].includes(forestType(x, z)), 2),
+  });
+  const shrubs = scatter(rnd, n(1600), { x0: -180, z0: -180, x1: 180, z1: 180 }, (x, z) => open(x, z, 1.2), 2.2);
+  const ground = scatter(rnd, rich ? 6000 : 3500, { x0: -140, z0: -140, x1: 140, z1: 140 }, (x, z) => paths.dist(x, z) > .6 && streamDist(x, z) > 6 && campDist(x, z) > CAMP.r - 4);
   const logs = scatter(rnd, 90, { x0: -200, z0: -200, x1: 200, z1: 200 }, (x, z) => open(x, z, 3) && slopeAt(x, z) < .4, 8);
   const boulders = scatter(rnd, 260, B, (x, z) => paths.dist(x, z) > 1.5 && campDist(x, z) > CAMP.r + 2, 5).map(([x, z]) => [x, z, streamDist(x, z) < 14 ? .6 + rnd() * 1.4 : .4 + rnd() * 2.2]);
   yield "Forest layout";
 
   const CELL = 260;   // big cells: fewer draw calls (the camera sees most of the valley at once anyway)
-  const bark = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: .95 });
-  const darkBark = new THREE.MeshStandardMaterial({ color: 0x3e3024, roughness: .95 });
-  const canopyMat = leafMaterial(foliageTex(31, ["#1f4a18", "#2b5a1e", "#173a12", "#3a6a26"], false), .008);
+  const darkBark = barkMaterial("moss_wood", 0x9a9480, 0x3e3024);
   const midMat = leafMaterial(foliageTex(37, ["#2f6a22", "#3d7a2b", "#24561a", "#4f8a33"], false), .012);
-  const fernMat = leafMaterial(bananaLeafTex(), .08, 0x4f7a3a);
-  // emergent trees: tall pale trunk with buttress roots and a broad crown high up (25-40 m)
-  const crown = crossedCards(16, 7, rnd, 4.5, 0, 6);
-  const em = [], emC = [], emB = [];
-  emergent.forEach(([x, z]) => {
-    const H = 25 + rnd() * 15, y = height(x, z) - .2, r = rnd() * 7, s = .6 + rnd() * .3;
-    em.push(mtx(x, y, z, r, s, H, s)); emC.push(mtx(x, y + H - 4, z, r, 1.1 + rnd() * .5)); emB.push(mtx(x, y, z, r, s * 1.5, 1.6, s * 1.5));
-    col.circle(x, z, s * 1.6, "tree");
-  });
-  const paleBark = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: .9 });
-  group.add(instanced(trunkGeo(), paleBark, em, true, CELL));
-  group.add(instanced(trunkGeo(), paleBark, emB, false, CELL));
-  group.add(instanced(crown, canopyMat, emC, true, CELL));
-  // mid canopy: 8-16 m, dense crowns
-  const mid = crossedCards(15, 4.2, rnd, 2.2, 0, 3.5);
-  const mt = [], mc = [];
-  canopy.forEach(([x, z]) => {
-    const H = 8 + rnd() * 8, y = height(x, z) - .2, r = rnd() * 7, s = .22 + rnd() * .12;
-    mt.push(mtx(x, y, z, r, s, H, s)); mc.push(mtx(x, y + H - 2.5, z, r, .8 + rnd() * .5));
-    col.circle(x, z, .35, "tree");
-  });
-  group.add(instanced(trunkGeo(), bark, mt, true, CELL));
-  group.add(instanced(mid, midMat, mc, true, CELL));
-  // tree ferns: thin trunk and a rosette of fronds
-  const frond = mergeGeometries([0, 1, 2, 3, 4, 5].map(i => bananaLeaf(1.8, .45, i / 6 * Math.PI * 2, .5)));
-  const fernTrunk = new THREE.CylinderGeometry(.09, .14, 1, 6); fernTrunk.translate(0, .5, 0);
-  const ft = [], ff = [];
-  ferns.forEach(([x, z]) => { const H = 1.5 + rnd() * 3, y = height(x, z) - .05, r = rnd() * 7; ft.push(mtx(x, y, z, r, 1, H, 1)); ff.push(mtx(x, y + H - .1, z, r, .9 + rnd() * .4)); });
-  group.add(instanced(fernTrunk, darkBark, ft, false, CELL));
-  group.add(instanced(frond, fernMat, ff, true, CELL));
-  // shrubs and vines hanging from the mid canopy
+  const opts = (scale, extra = {}) => ({ scale, col, cell: CELL * 2, shadowCell: 120, ...extra });
+  const SCALE = { giant: [.8, 1.2], canopy: [.75, 1.3], fig: [.85, 1.15], palm: [.7, 1.25], treeFern: [.5, 1.1], bamboo: [.75, 1.15], stilt: [.8, 1.2], conifer: [.7, 1.25], giantHerb: [.8, 1.4], flowers: [.8, 1.3] };
+  const BIG = ["giant", "canopy", "fig"];   // on Low only the big canopy trees cast shadows (triangle budget)
+  for (const [name, pts] of Object.entries(S)) { group.add(plant(name, pts, height, rnd, opts(SCALE[name], { shadows: rich || BIG.includes(name) }))); stats[name] = pts.length; }
+  // hanging plants: lianas from lowland canopy trees, beard moss from cloud-forest conifers (Medium/High)
+  if (rich) {
+    const pick = (list, k, y0, y1) => list.filter(() => rnd() < k).map(([x, z]) => [x + (rnd() - .5) * 2, z + (rnd() - .5) * 2, y0 + rnd() * (y1 - y0)]);
+    const hang = (name, list) => {   // y: height above the ground where the plant hangs from
+      const up = new Map(list.map(([x, z, y]) => [x + "," + z, y]));
+      return plant(name, list.map(([x, z]) => [x, z]), (x, z) => height(x, z) + up.get(x + "," + z), rnd, { scale: [.7, 1.2], cell: CELL * 2, sink: 0 });
+    };
+    const lianas = pick(S.canopy, .3, 9, 13), moss = pick(S.conifer, .8, 6, 12);
+    group.add(hang("liana", lianas), hang("beardMoss", moss));
+    stats.lianas = lianas.length; stats.beardMoss = moss.length;
+  }
+  // shrubs (no shadows)
   const shrubCards = crossedCards(5, 1.6, rnd, .5, .3, .9);
   group.add(instanced(shrubCards, midMat, shrubs.map(([x, z]) => mtx(x, height(x, z) - .1, z, rnd() * 7, .7 + rnd() * .9, .6 + rnd() * .8, .7 + rnd() * .9)), false, CELL));
-  const vine = new THREE.PlaneGeometry(.5, 1); vine.translate(0, -.5, 0);
-  const vineMat = leafMaterial(tuftTex(["#2b5a1e", "#3d6a28", "#244a16"], 41), .02);
-  const vines = canopy.filter(() => rnd() < .35).map(([x, z]) => mtx(x + (rnd() - .5) * 2, height(x, z) + 9 + rnd() * 3, z + (rnd() - .5) * 2, rnd() * 7, 1, 5 + rnd() * 4, 1));
-  group.add(instanced(vine, vineMat, vines, false, CELL));
   // ground ferns and herbs (no shadows)
   const tuft = mergeGeometries([0, 1, 2].map(i => { const g = new THREE.PlaneGeometry(1.1, .6); g.translate(0, .3, 0); g.rotateY(i * Math.PI / 3); return g; }));
   group.add(instanced(tuft, leafMaterial(tuftTex(["#2f5a1e", "#3f6f28", "#4f7a2e", "#26481a"], 17), .12), ground.map(([x, z]) => mtx(x, height(x, z), z, rnd() * 7, .7 + rnd() * .8)), false, CELL));
-  // fallen logs (obstacles) and boulders (mossy near the stream)
+  // fallen logs (obstacles, mossy bark) and boulders (mossy near the stream)
   group.add(instanced(logGeo(), darkBark, logs.map(([x, z]) => { const L = 4 + rnd() * 6, r = rnd() * Math.PI; for (let k = -L / 2; k <= L / 2; k += 1) col.circle(x + Math.cos(r) * k, z - Math.sin(r) * k, .35, "log"); return mtx(x, height(x, z), z, r, 1, 1, 1).multiply(new THREE.Matrix4().makeScale(L, 1, 1)); }), true, CELL));
   group.add(rocks(boulders, height, new THREE.MeshStandardMaterial({ color: 0x5e6656, roughness: .95, flatShading: true }), col, { cell: CELL, rnd }));
-  Object.assign(stats, { emergent: em.length, canopy: mt.length, treeFerns: ft.length, shrubs: shrubs.length, vines: vines.length, groundPlants: ground.length, logs: logs.length, boulders: boulders.length });
+  Object.assign(stats, { shrubs: shrubs.length, groundPlants: ground.length, logs: logs.length, boulders: boulders.length, forestTypes: 5 });
   yield "Vegetation";
 
   // People: trainees walking the paths and working at the camp (outside the stream banks)

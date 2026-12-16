@@ -105,25 +105,27 @@ export function crossedCards(n, size, rnd, rMax, yMin, yMax) {
 // A larger cell gives fewer draw calls. For shadow casters, the shadow pass then draws a whole cell whenever any of
 // it touches the small shadow area; with shadowCell set, the visible copies use CELL and do not cast, and separate
 // copies in shadowCell-sized cells cast, drawn only into the shadow map (layer SHADOW_ONLY).
-export function instanced(geo, mat, list, shadow, CELL = 120, shadowCell = 0) {
+// colors (optional): one THREE.Color per entry of list, a tint per instance (no two trees exactly the same).
+export function instanced(geo, mat, list, shadow, CELL = 120, shadowCell = 0, colors = null) {
   const split = shadow && shadowCell > 0 && shadowCell < CELL;
   const grp = new THREE.Group();
-  add(grp, geo, mat, list, CELL, split ? false : shadow, false);
-  if (split) add(grp, geo, mat, list, shadowCell, true, true);
+  add(grp, geo, mat, list, CELL, split ? false : shadow, false, colors);
+  if (split) add(grp, geo, mat, list, shadowCell, true, true, null);
   return grp;
 }
 
-function add(grp, geo, mat, list, CELL, cast, shadowOnly) {
+function add(grp, geo, mat, list, CELL, cast, shadowOnly, colors) {
   const cells = new Map(), p = new THREE.Vector3();
-  list.forEach(mx => {
+  list.forEach((mx, i) => {
     p.setFromMatrixPosition(mx);
     const k = Math.floor(p.x / CELL) + "," + Math.floor(p.z / CELL);
     if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push(mx);
+    cells.get(k).push(i);
   });
-  for (const arr of cells.values()) {
-    const m = new THREE.InstancedMesh(geo, mat, arr.length);
-    arr.forEach((mx, i) => m.setMatrixAt(i, mx));
+  for (const idx of cells.values()) {
+    const m = new THREE.InstancedMesh(geo, mat, idx.length);
+    idx.forEach((j, i) => { m.setMatrixAt(i, list[j]); if (colors) m.setColorAt(i, colors[j]); });
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.instanceMatrix.needsUpdate = true; m.castShadow = cast; m.receiveShadow = !shadowOnly;
     if (shadowOnly) { m.layers.set(SHADOW_ONLY); m.name = "shadow-only"; }
     m.computeBoundingSphere();
