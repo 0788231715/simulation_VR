@@ -41,14 +41,18 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
 #eqvInfo{min-height:3.5em;border-left:3px solid var(--acc);padding-left:8px}
 #eqvRules{margin:0;padding-left:18px;font-size:12px}
 #eqvHelp{position:absolute;right:12px;bottom:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;pointer-events:none}
-#view{margin-top:6px;font-size:13px}#exrow{margin-top:6px;font-size:13px;background:rgba(40,70,30,.85);border:1px solid #6f9b4f;border-radius:4px;padding:4px 8px;display:block}#exrow[hidden]{display:none}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#envPanel{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}#envPanel[hidden]{display:none}#envPanel>.card{max-width:min(1100px,96vw);max-height:92vh;overflow:auto}#envList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0}.envcard{border:1px solid var(--line);border-radius:6px;padding:8px;font-size:13px;display:flex;flex-direction:column;gap:4px}.envcard img,.envcard .noprev{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#222;display:flex;align-items:center;justify-content:center;color:#aaa}.envcard ul{margin:0;padding-left:18px}.envcard .meta,#envPanel .meta{opacity:.8;font-size:12px}.envcard button{margin-top:auto}#assetWarn{position:fixed;z-index:3;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:260px;font-size:12px;padding:4px 8px;border-radius:4px;background:rgba(120,60,20,.9);color:#fff}#assetWarn[hidden]{display:none}#clock{opacity:.8}
+#view{margin-top:6px;font-size:13px}#exrow{margin-top:6px;font-size:13px;background:rgba(40,70,30,.85);border:1px solid #6f9b4f;border-radius:4px;padding:4px 8px;display:block}#exrow[hidden]{display:none}#usePrompt[hidden]{display:none}#envnote{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;white-space:nowrap}#view select{padding:3px 6px}#envPanel{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}#envPanel[hidden]{display:none}#envPanel>.card{max-width:min(1100px,96vw);max-height:92vh;overflow:auto}#envList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0}.envcard{border:1px solid var(--line);border-radius:6px;padding:8px;font-size:13px;display:flex;flex-direction:column;gap:4px}.envcard img,.envcard .noprev{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#222;display:flex;align-items:center;justify-content:center;color:#aaa}.envcard ul{margin:0;padding-left:18px}.envcard .meta,#envPanel .meta{opacity:.8;font-size:12px}.envcard button{margin-top:auto}#assetWarn{position:fixed;z-index:3;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:260px;font-size:12px;padding:4px 8px;border-radius:4px;background:rgba(120,60,20,.9);color:#fff}#assetWarn[hidden]{display:none}#clock{opacity:.8}
 #fps{position:fixed;z-index:2;right:10px;top:10px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:12px ui-monospace,Consolas,monospace}
 #loading{position:fixed;z-index:4;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}#loadtrack{margin-top:8px;width:260px;height:6px;background:var(--line);border-radius:3px}#loadbar{height:100%;width:0;background:var(--acc);border-radius:3px}
-/* phones and narrow windows: toolbar folds away, viewer panel at the bottom with the model above it */
-#uiToggle{display:none}
+/* Menu: the toolbar, settings and instructions fold away behind one button (M), so the exercise can be seen.
+   They fold when a mode is chosen; the HUD, the exercise banner and the "E to use" prompt stay. */
+#uiToggle{display:inline-block;background:var(--panel);margin-bottom:6px;font-weight:600}
+#uiToggle .new{display:none;margin-left:6px;padding:0 6px;border-radius:8px;background:var(--acc);color:#fff;font-size:11px;font-weight:normal}
+#uiToggle.has-new .new{display:inline}
+#ui:not(.open)>.row:not(#exrow):not(#usePrompt),#ui:not(.open)>#task,body.menu-folded #hud .hudhelp{display:none!important}
+/* phones and narrow windows: viewer panel at the bottom with the model above it */
 @media (max-width:640px){
-  #ui{padding:6px} #uiToggle{display:inline-block;background:var(--panel);margin-bottom:6px}
-  #ui:not(.open)>.row:not(#exrow){display:none}
+  #ui{padding:6px}
   button,select,input[type=text]{padding:5px 8px}
   #task{font-size:13px;max-height:32vh;overflow:auto}
   #eqvPanel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:min(48vh,420px)}
@@ -62,7 +66,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
 </head>
 <body>
 <div id="ui">
-  <button id="uiToggle" aria-expanded="false" aria-controls="ui">Controls</button>
+  <button id="uiToggle" aria-expanded="false" aria-controls="ui" title="Show or hide the menu (M)"><span class="lbl">☰ Menu</span><span class="new">new</span></button>
   <div class="row">
     <button data-a="arm">Armoury</button><button data-a="stand">Standing targets</button><button data-a="move">Moving targets</button>
     <button data-a="dis">Disassemble</button><button data-a="asm">Assemble</button><button data-a="test">Test</button><button data-a="fibua">FIBUA</button><button data-a="explore">Explore</button>
@@ -82,6 +86,7 @@ body.viewing #ui,body.viewing #hud,body.viewing #envnote,body.viewing #mm,body.v
     <label>Quality <select id="qual" aria-label="Graphics quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
     <label><input type="checkbox" id="perf"> Performance</label>
     <label><input type="checkbox" id="amb" checked> Ambient sound</label>
+    <label title="Fold the menu away when a mode is chosen (open it again with the Menu button or M)"><input type="checkbox" id="autohide" checked> Hide menu during exercises</label>
     <span id="clock" aria-live="off"></span>
     <details id="condBox"><summary>Conditions</summary><div id="cond" aria-live="off"></div>
       <button id="condSave" type="button">Save conditions</button> <button id="condLoad" type="button">Restore saved conditions</button> <span id="condMsg" role="status"></span>

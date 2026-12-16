@@ -244,6 +244,7 @@ async function runIn(ctx, withSession, gate) {
   const startupMs = Date.now() - p0;
   await plain.close();
   const page = await ctx.newPage();
+  await page.addInitScript(() => { try { localStorage.setItem("tacsim_menu_autohide", "0"); } catch (e) { /* storage blocked */ } });   // this test drives the toolbar directly
   await page.addInitScript(([t, seed]) => {
     try { localStorage.setItem("tacsim_quality", t); localStorage.setItem("tacsim_environment", "village"); } catch (e) { /* */ }
     // The same people, clothing and FIBUA spawn timings on every run. One shared seeded stream is not enough:

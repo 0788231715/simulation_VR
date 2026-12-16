@@ -16,6 +16,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = await ctx.newPage();
+await page.addInitScript(() => { try { localStorage.setItem("tacsim_menu_autohide", "0"); } catch (e) { /* storage blocked */ } });   // this test drives the toolbar directly
 page.on("pageerror", e => errors.push(e.message));
 const S = e => page.evaluate(e);
 const open = async () => { await page.goto(url, { waitUntil: "load" }); await wait(2500); };

@@ -31,8 +31,8 @@ try {
   check("Controls opens the toolbar", await page.locator('[data-a="dis"]').isVisible());
   await page.tap('[data-a="arm"]'); await wait(300);
   check("choosing a mode folds it again", !(await page.locator('[data-a="dis"]').isVisible()));
-  const task = await box("#task");
-  check("task panel leaves most of the scene visible", task && task.y + task.height < 844 * .5, task && Math.round(task.y + task.height) + " px of 844");
+  // the instructions fold away with the menu, so the scene is clear; the Menu button brings them back
+  check("folded menu hides the instructions too", !(await page.locator("#task").isVisible()) && await page.locator("#uiToggle").isVisible());
 
   await page.tap("#uiToggle"); await page.tap("#eqvBtn"); await wait(800);
   const panel = await box("#eqvPanel");

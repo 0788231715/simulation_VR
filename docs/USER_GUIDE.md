@@ -15,7 +15,10 @@ approved standards.
 1. Type your name as your instructor registered it. If an exercise is open for you, the trainer applies its
    environment, weather and time of day and shows the briefing.
 2. Choose a mode in the toolbar: standing or moving targets, disassemble and assemble drills, the timed Test,
-   FIBUA, or **Explore** to walk around the environment.
+   FIBUA, or **Explore** to walk around the environment. The menu (toolbar, settings and instructions) then folds
+   away so the exercise is clear; **☰ Menu** at the top left, or the M key, opens it again. A small **new** mark on
+   the button means the instructions have a new message (a result or a warning). To keep the menu open, untick
+   **Hide menu during exercises** in the settings (remembered on this device).
 3. **Settings** holds the quality tier (Low for laptops with integrated graphics, Medium, High), the environment
    (village, rainforest valley, district town, arid basin, plain ground), weather, time and speed of the day.
 4. Keyboard, gamepad and touch work for the drills and the equipment viewer. In Explore: walk with WASD (Shift

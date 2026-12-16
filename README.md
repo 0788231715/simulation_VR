@@ -201,8 +201,10 @@ Mouse aiming: on a range or in FIBUA, click the view to capture the mouse (Esc r
 The left button fires like Space.
 
 Everything also works without a mouse. On the rack and the bench, Q / E (gamepad LB / RB) move a marker and
-Enter (A) chooses; V (gamepad View) opens the equipment viewer. On phones the toolbar folds behind
-**Controls**, and the viewer supports drag to turn and pinch to zoom. The full mapping is in `controllers/README.md`.
+Enter (A) chooses; V (gamepad View) opens the equipment viewer. When a mode is chosen, the toolbar, settings and
+instructions fold behind **☰ Menu** (top left; the M key toggles it; a **new** mark means a new message), so the
+exercise is not covered; untick **Hide menu during exercises** to keep it open. On phones the menu starts folded,
+and the viewer supports drag to turn and pinch to zoom. The full mapping is in `controllers/README.md`.
 
 ## Test
 
@@ -231,7 +233,8 @@ More browser tests (same `BASE` / `FILE` choice as the smoke test):
 | `node tests/engine.mjs` | Environment engine in the trainer: zones, obstacles, Explore walking and ground following, collision, danger area, interaction, save/restore, path finding, unloading on switch |
 | `node tests/training.mjs` | Training module in the dashboard with two instructors (needs `INST_USER`, `INST2_USER`, `PASS`) |
 | `node tests/persist.mjs` | Quality, environment and offline best scores survive a reload; damaged stored values fall back to defaults |
-| `node tests/mobile.mjs` | Phone size with touch: folding toolbar, viewer layout, tap to select, drag to turn, pinch to zoom |
+| `node tests/mobile.mjs` | Phone size with touch: folding menu, viewer layout, tap to select, drag to turn, pinch to zoom |
+| `node tests/menu.mjs` | Menu folds when a mode is chosen (wide screen and phone), M toggles it, "new" mark for new instructions only, "Hide menu during exercises" setting remembered (`BASE` or `FILE`) |
 | `node tests/perf.mjs` | Needs `BASE`. Per scene: frame time (median 50 fps, 90th percentile 30 fps), draw calls (≤ 250) and triangles (≤ 500k); start-up time, download size, and GPU memory that stops growing over a long session. `TIER=low/medium/high` (default low). `BASELINE=1` for a baseline (see below) |
 
 Run `perf.mjs` on the target laptop **plugged in**, with other programs (including other browser windows) closed:

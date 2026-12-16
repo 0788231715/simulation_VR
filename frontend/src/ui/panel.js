@@ -14,8 +14,8 @@ export function hud() {
   $("hud").innerHTML = top + "<b>" + st.w.name + "</b> | " + POS[st.pos].n + " | Ammo " + st.ammo + "/" + st.w.mag +
     (st.rel > 0 ? " | Reloading..." : st.ammo === 0 && st.mode !== "test" ? " | Press R" : "") +
     "<br>Shots " + st.shots + " | Hits " + st.hits + " | Score " + st.score + " | Accuracy " + (st.shots ? Math.round(st.hits / st.shots * 100) : 0) + "%" +
-    "<br>Mouse aims after you click the view (Esc frees it) | Arrows aim (tap = small step, hold = faster) | C fine aim | Z zoom | Shift steady" +
-    (st.mode === "fibua" ? " | WASD move" : "");
+    '<span class="hudhelp"><br>Mouse aims after you click the view (Esc frees it) | Arrows aim (tap = small step, hold = faster) | C fine aim | Z zoom | Shift steady' +
+    (st.mode === "fibua" ? " | WASD move" : "") + "</span>";
 }
 
 export function task() {

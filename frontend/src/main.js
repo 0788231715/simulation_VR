@@ -108,11 +108,41 @@ $("sn").addEventListener("change", checkExercise);
 $("sn").addEventListener("blur", checkExercise);
 // Ambient sound may only start after a click; the safety-rules button is the first one.
 $("eqvBtn").onclick = e => { e.target.blur(); viewer.show(st.held); };
-// Narrow screens: the toolbar and settings fold away behind one button (see the max-width:640px CSS)
-$("uiToggle").onclick = e => { const open = $("ui").classList.toggle("open"); e.target.setAttribute("aria-expanded", open); e.target.textContent = open ? "Hide controls" : "Controls"; };
-document.querySelectorAll("#ui [data-a]").forEach(b => b.addEventListener("click", () => {
-  if (innerWidth <= 640) { $("ui").classList.remove("open"); $("uiToggle").setAttribute("aria-expanded", false); $("uiToggle").textContent = "Controls"; }
-}));
+// Menu: the toolbar, settings and instructions fold away behind one button (or M) so the exercise stays in view.
+// Open at first on wide screens (folded on phones); folds when a mode is chosen. While folded, the button shows
+// "new" when the instructions change, so a message (a result, a warning) is not missed.
+// "new" means the instructions say something different from when the menu folded; changes in numbers only
+// (distance walked, timers, counts) do not count.
+const gist = () => $("task").textContent.replace(/[\d.,:]+/g, "#").replace(/\s+/g, " ").trim();
+let seen = "", foldedAt = 0;
+function setMenu(open) {
+  if (!open) { seen = gist(); foldedAt = performance.now(); }
+  $("ui").classList.toggle("open", open);
+  document.body.classList.toggle("menu-folded", !open);   // also hides the key help line under the scores
+  const t = $("uiToggle"); t.setAttribute("aria-expanded", open);
+  t.querySelector(".lbl").textContent = open ? "✕ Hide menu" : "☰ Menu";
+  if (open) t.classList.remove("has-new");
+}
+setMenu(innerWidth > 640);
+$("uiToggle").onclick = e => { setMenu(!$("ui").classList.contains("open")); e.currentTarget.blur(); };
+// "Hide menu during exercises" (on by default, saved on this device): instructors who prefer can keep it open.
+const HIDE_KEY = "tacsim_menu_autohide";
+try { $("autohide").checked = localStorage.getItem(HIDE_KEY) !== "0"; } catch (e) { /* storage blocked */ }
+$("autohide").addEventListener("change", e => { try { localStorage.setItem(HIDE_KEY, e.target.checked ? "1" : "0"); } catch (err) { /* storage blocked */ } });
+document.querySelectorAll("#ui [data-a]").forEach(b => b.addEventListener("click", () => { if ($("autohide").checked) setMenu(false); }));
+// Text written in the first half second after folding belongs to the choice that folded the menu (some modes
+// fill in their instructions a moment later), so it becomes the new reference instead of counting as "new".
+new MutationObserver(() => {
+  if ($("ui").classList.contains("open")) return;
+  if (performance.now() - foldedAt < 500) { seen = gist(); return; }
+  if (gist() && gist() !== seen) $("uiToggle").classList.add("has-new");
+})
+  .observe($("task"), { childList: true, subtree: true, characterData: true });
+addEventListener("keydown", e => {
+  if (e.code !== "KeyM" || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input,select,textarea")) return;
+  if (document.body.classList.contains("viewing") || getComputedStyle($("gate")).display !== "none") return;
+  setMenu(!$("ui").classList.contains("open"));
+});
 $("ok").addEventListener("click", () => { if ($("amb").checked) startAmbience(); });
 const hhmm = h => String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor(h % 1 * 60)).padStart(2, "0");
 let clockT = 0;

@@ -26,6 +26,7 @@ const gpuArgs = process.env.SOFTWARE ? ["--enable-unsafe-swiftshader", "--use-an
 const browser = await chromium.launch({ channel: "chrome", headless: true,
   args: [...gpuArgs, "--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await page.addInitScript(() => { try { localStorage.setItem("tacsim_menu_autohide", "0"); } catch (e) { /* storage blocked */ } });   // this test drives the toolbar directly
 page.on("pageerror", e => errors.push("pageerror: " + e.message));
 page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
 // Results the trainer posts (reading them back needs an instructor login since Phase 6, so watch the replies)
