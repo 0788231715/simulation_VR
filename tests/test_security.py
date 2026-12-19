@@ -13,10 +13,12 @@ from helpers import PASSWORD, db_path, make_user
 # Reachable without logging in, by design: the trainer (Phase 0) posts results and reads the leaderboard and its
 # exercise without an account.
 PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"), ("GET", "/api/leaderboard"),
-          ("POST", "/api/sessions"), ("GET", "/api/exercises/active")}
+          ("POST", "/api/sessions"), ("GET", "/api/exercises/active"),
+          ("GET", "/api/personnel/world")}   # answers an anonymous caller with an empty list only (test_personnel)
 # What a trainee may read: their own records, the catalogue, the learning library, communications and their own
 # dashboard. Each returns only the trainee's own data (checked in the module tests).
-TRAINEE_READS = {"/api/activity", "/api/ai/status", "/api/analysis-reports", "/api/analysis-reports/kinds", "/api/analytics",
+TRAINEE_READS = {"/api/personnel/world",   # an empty list with the reason (no personnel permission); test_personnel
+                 "/api/activity", "/api/ai/status", "/api/analysis-reports", "/api/analysis-reports/kinds", "/api/analytics",
                  "/api/announcements", "/api/auth/me", "/api/catalogue", "/api/comms/me", "/api/comms/summary", "/api/health",
                  "/api/humanitarian/exercises", "/api/humanitarian/lessons", "/api/humanitarian/templates", "/api/incident-reports",
                  "/api/leaderboard", "/api/map", "/api/me/training", "/api/medical/requests/mine", "/api/messages/inbox",

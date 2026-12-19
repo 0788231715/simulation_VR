@@ -3,9 +3,9 @@
 import * as THREE from "three";
 
 export const TIERS = {
-  low: { label: "Low", anisotropy: 2, pixelRatio: 1, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowBlur: 1, shadowRange: 30, clouds: true, stars: 600 },
-  medium: { label: "Medium", anisotropy: 4, pixelRatio: 1.5, shadowSize: 2048, shadowType: THREE.PCFShadowMap, shadowBlur: 2, shadowRange: 40, clouds: true, stars: 1500 },
-  high: { label: "High", anisotropy: 8, pixelRatio: 2, shadowSize: 4096, shadowType: THREE.PCFShadowMap, shadowBlur: 3, shadowRange: 50, clouds: true, stars: 2500 },
+  low: { label: "Low", anisotropy: 2, pixelRatio: 1, maxPixels: 1.05e6, shadowSize: 1024, shadowType: THREE.PCFShadowMap, shadowBlur: 1, shadowRange: 30, clouds: true, stars: 600 },
+  medium: { label: "Medium", anisotropy: 4, pixelRatio: 1.5, maxPixels: 2.4e6, shadowSize: 2048, shadowType: THREE.PCFShadowMap, shadowBlur: 2, shadowRange: 40, clouds: true, stars: 1500 },
+  high: { label: "High", anisotropy: 8, pixelRatio: 2, maxPixels: 4.2e6, shadowSize: 4096, shadowType: THREE.PCFShadowMap, shadowBlur: 3, shadowRange: 50, clouds: true, stars: 2500 },
 };
 const KEY = "tacsim_quality";
 
@@ -36,6 +36,15 @@ export function initQuality(renderer) {
   try { const c = localStorage.getItem(KEY); if (c && (c === "auto" || TIERS[c])) quality.choice = c; } catch (e) { /* storage blocked */ }
 }
 
+// Pixel budget (integration gap 6): frame time on integrated graphics grows with the number of pixels shaded, so
+// each tier renders at most maxPixels and the browser scales the picture up to the window. On Low a 1280x720 window
+// is drawn at full size; a 1920x1080 one at about 71% (1365x768), which keeps the Low tier's cost the same on large
+// screens. The automatic drop below (dynRes) still works on top of this.
+export function baseRatio(w = innerWidth, h = innerHeight) {
+  const q = quality.settings, r = Math.min(devicePixelRatio, q.pixelRatio);
+  return Math.min(r, Math.sqrt(q.maxPixels / Math.max(1, w * h)));
+}
+
 // Dynamic resolution: keeps the frame rate at or above about 30 fps by rendering fewer pixels when needed.
 export const dynRes = { scale: 1, min: .65 };
 export function adaptResolution(renderer, fps) {
@@ -44,7 +53,7 @@ export function adaptResolution(renderer, fps) {
   if (fps < 32) dynRes.scale = Math.max(dynRes.min, dynRes.scale * .9);
   else if (fps > 52) dynRes.scale = Math.min(1, dynRes.scale * 1.05);
   if (Math.abs(old - dynRes.scale) > .001) {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, quality.settings.pixelRatio) * dynRes.scale);
+    renderer.setPixelRatio(baseRatio() * dynRes.scale);
     renderer.setSize(innerWidth, innerHeight);
   }
 }

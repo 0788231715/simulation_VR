@@ -20,8 +20,8 @@ approved standards.
    the button means the instructions have a new message (a result or a warning). To keep the menu open, untick
    **Hide menu during exercises** in the settings (remembered on this device).
 3. **Settings** holds the quality tier (Low for laptops with integrated graphics, Medium, High), the environment
-   (village, rainforest valley, district town, arid basin, savannah training area, plain ground), weather, time and
-   speed of the day.
+   (village, rainforest valley, district town, arid basin, savannah training area, mountain, agricultural valley,
+   wetland and lakeshore, military training camp, plain ground), weather, time and speed of the day.
 4. Keyboard, gamepad and touch work for the drills and the equipment viewer. In Explore: walk with WASD (Shift
    faster) or a gamepad's left stick, look with the mouse or the arrow keys, and press E when a **Use (E)** prompt
    appears.
@@ -33,7 +33,23 @@ approved standards.
    Drive with W/S and A/D; aircraft climb with Space and descend with X. The map at the bottom right shows
    vehicles, your squad, the landing zone (H), the aid post (+) and training casualties (orange). The radio panel
    at the bottom left says what every unit is doing.
-6. Results are saved to the server when you finish; opened as a file without a server, best scores stay in the
+6. **Operations in Explore.** Press **O** (or **Operations…** in the toolbar) for 26 exercises in the eight
+   catalogue categories: navigation, extreme weather, flood, landslide, earthquake, fire, missing-person search,
+   disaster assessment, aid distribution, refugee reception, checkpoint and civilian protection, community
+   assistance, bridge and road building, camp construction, maintenance, mass-casualty first aid and evacuation,
+   logistics, radio and communication failure, command post, defensive cyber, fitness, leadership, vehicles,
+   safety and mission planning. Each lists the environments it suits ("Load … and start" switches for you). The
+   task panel shows the objectives, the map marks the places, and **E** (or the number keys for a choice) does
+   each task. At the end, or when you stop it, an after-action review shows the score, rating, objectives, safety
+   points and lessons; the result is saved with the mode `op-…`. All content is fictional training material.
+7. **Radio in Explore.** Press **R** for the radio: signal strength, the reports (radio check, location, situation,
+   casualty evacuation, resupply), setting up a relay and sending a runner. Hills, distance, rain and interference
+   weaken the signal; a message with no signal waits in the queue.
+8. **Personnel in the world.** When you are logged in to the dashboard in the same browser with personnel access,
+   the soldiers in the world carry the names and positions of real personnel records and follow their schedule
+   (duty, meals, fitness, rest; people on leave are not in the world). Otherwise the characters are fictional; the
+   status line on the map says which.
+9. Results are saved to the server when you finish; opened as a file without a server, best scores stay in the
    browser.
 
 ## The dashboard

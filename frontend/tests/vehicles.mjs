@@ -100,11 +100,37 @@ try {
       const dv = await ev(() => { const v = TacSim.fleet.player; return { d: Math.hypot(v.x - v.s.x0 || 0, 0), x: v.x, z: v.z, sp: v.s.speed, aboard: TacSim.squad.aboard }; });
       check(`${id}: W drives it`, Math.hypot(dv.x - car.x, dv.z - car.z) > 3, `${Math.hypot(dv.x - car.x, dv.z - car.z).toFixed(1)} m, ${(dv.sp * 3.6).toFixed(0)} km/h, squad aboard ${dv.aboard}`);
       await shot(id + "-driving");
-      await hold("KeyS", 2500); await wait(500);
+      await hold("KeyS", 1000); await wait(800);
       await page.keyboard.press("KeyT"); await wait(300); await shot(id + "-cockpit");
       await page.keyboard.press("KeyE"); await wait(500);
       const out = await ev(() => ({ p: TacSim.fleet.player, rot: TacSim.rig.rotation.y }));
       check(`${id}: E gets out (stopped)`, !out.p && out.rot === 0);
+    }
+    // the squad boards a truck, an APC and the utility helicopter and is seen riding along (sitting, or in the hatches)
+    for (const type of ["truck", "apc", "heli"]) {
+      const v = await ev(type => {
+        const f = TacSim.fleet, env = TacSim.world.env, v = f.vehicles.find(v => v.type === type);
+        if (!v) return null;
+        v.ai.task = "parked"; v.s.speed = 0;
+        if (v.def.motion === "rotor" && !v.s.landed) {   // bring it down on the landing zone
+          const [lx, lz] = f.layout.lz; Object.assign(v.s, { x: lx, z: lz, y: env.height(lx, lz), vy: 0, landed: true, pitch: 0, roll: 0 }); f.place(v);
+        }
+        const r = v.def.radius + 1.5, x = v.x + r, z = v.z;
+        TacSim.rig.position.set(x, env.height(x, z), z);
+        TacSim.squad.order = "follow"; TacSim.squad.members.forEach((m, i) => { m.x = x + 2 + i; m.z = z + 3; m.left = false; m.goal = null; m.busy = null; });
+        f.enter(v);
+        return { id: v.id };
+      }, type);
+      if (!v) { console.log(`INFO ${id}: no ${type} standing still to board`); continue; }
+      await page.waitForFunction(() => TacSim.squad.aboard === 4, null, { timeout: 15000 }).catch(() => {});
+      await wait(600);
+      const r = await ev(() => { const d = TacSim.squad.describe(); return { aboard: d.aboard, seen: d.members.filter(m => m.seen).length }; });
+      const want = type === "apc" ? 2 : 4;
+      check(`${id}: the squad rides in the ${type}, ${want} seen`, r.aboard === 4 && r.seen === want, `${r.aboard} aboard, ${r.seen} seen`);
+      await ev(() => { TacSim.fleet.view = "chase"; TacSim.st.yaw = .35; TacSim.st.pitch = -.35; }); await wait(300); await shot(id + "-riding-" + type);
+      await ev(() => { TacSim.st.yaw = 0; TacSim.st.pitch = 0; TacSim.fleet.exit(); }); await wait(500);
+      const out = await ev(() => ({ aboard: TacSim.squad.aboard, shown: TacSim.squad.members.every(m => m.g.visible && Math.abs(m.g.rotation.x) < 1e-6) }));
+      check(`${id}: the squad gets out of the ${type} upright`, out.aboard === 0 && out.shown);
     }
     // fly the utility helicopter
     const heli = await ev(() => { const v = TacSim.fleet.vehicles.find(v => (v.type === "heli" || v.type === "medevac") && v.s.landed); if (!v) return null; TacSim.fleet.enter(v); return v.id; });
@@ -118,8 +144,49 @@ try {
     // a training casualty near the squad: the medic goes to treat it
     const cas = await ev(() => { const r = TacSim.rig.position, env = TacSim.world.env; for (let k = 0; k < 40; k++) { const x = r.x + 12 + k, z = r.z + 6; if (env.walkable(x, z, 1)) return !!TacSim.fleet.addCasualty(x, z); } return false; });
     await wait(4000);
-    const medic = await ev(() => TacSim.squad.members.find(m => m.medic)?.busy ? true : false);
-    check(`${id}: the medic goes to a casualty nearby`, cas && medic);
+    const md = await ev(() => { const m = TacSim.squad.members.find(m => m.medic), r = TacSim.rig.position; return { busy: !!m.busy, mounted: m.mounted, order: TacSim.squad.order, d: Math.round(Math.hypot(m.x - r.x, m.z - r.z)), aboard: TacSim.squad.aboard, player: TacSim.fleet.player && TacSim.fleet.player.id }; });
+    check(`${id}: the medic goes to a casualty nearby`, cas && md.busy, JSON.stringify(md));
+    // across country: the tank changes position; an ambulance drives to a casualty away from the road; the
+    // patrol vehicle patrols where there is no road
+    const ow = await ev(() => {
+      const f = TacSim.fleet, nav = f.buildNav(Infinity), ms = nav.buildMs;
+      const tank = f.vehicles.find(v => v.ai.task === "overwatch"); if (tank) tank.ai.move = 0;
+      return { ms: Math.round(ms), open: nav.walkableCells, tank: tank && { id: tank.id, x: tank.x, z: tank.z } };
+    });
+    check(`${id}: vehicle navigation grid`, ow.open > 500, `${ow.open} drivable cells, built in ${ow.ms} ms`);
+    const amb = await ev(() => {
+      const f = TacSim.fleet, env = TacSim.world.env, a = f.vehicles.find(v => v.type === "ambulance");
+      if (!a || a.ai.task !== "casevac") return null;
+      if (a.ai.cas) a.ai.cas.by = "test"; Object.assign(a.ai, { state: "ready", cas: null, path: null });   // free it from earlier missions
+      for (let k = 0; k < 200; k++) {   // a drivable point 50-120 m away, at least 40 m from the road
+        const ang = k * 2.4, d = 50 + (k % 8) * 10, x = a.x + Math.cos(ang) * d, z = a.z + Math.sin(ang) * d;
+        if (f.vnav.isWalkable(x, z) && env.walkable(x, z, 1) && (!f.layout.route || f.nearRoute({ x, z }) > 40)) {
+          f.casualties.forEach(c => { c.by = c.by || "test"; });
+          const c = f.addCasualty(x, z); f.dispatch(0);
+          return { id: a.id, x: a.x, z: a.z, state: a.ai.state, offroad: !!a.ai.offroad, by: c.by, d: Math.round(Math.hypot(x - a.x, z - a.z)) };
+        }
+      }
+      return { none: true };
+    });
+    if (amb && !amb.none) check(`${id}: ambulance sent across country to a casualty off the road`, amb.state === "out" && amb.offroad && amb.by === amb.id, `${amb.d} m away`);
+    await wait(1500);
+    const planned = await ev(t => { const v = t && TacSim.fleet.vehicles.find(v => v.id === t.id); return !!(v && v.ai.path); }, ow.tank);
+    await wait(13500);
+    const moved2 = await ev(ids => Object.fromEntries(ids.filter(Boolean).map(i => { const v = TacSim.fleet.vehicles.find(v => v.id === i.id); return [i.id, v ? Math.round(Math.hypot(v.x - i.x, v.z - i.z)) : -1]; })), [ow.tank, amb && !amb.none ? amb : null]);
+    if (ow.tank && planned) check(`${id}: the tank or anti-tank vehicle moves to a new position across country`, moved2[ow.tank.id] > 8, moved2[ow.tank.id] + " m");
+    else if (ow.tank) console.log(`INFO ${id}: no drivable route between the armour positions here, so the tank stays in position`);
+    if (amb && !amb.none) check(`${id}: the ambulance drives across country`, moved2[amb.id] > 15, moved2[amb.id] + " m");
+    const pat = await ev(() => { const v = TacSim.fleet.vehicles.find(v => v.ai.task === "patrol"); return v ? { odo: Math.round(v.s.odo) } : null; });
+    if (pat) check(`${id}: patrol vehicle patrols across country (no road here)`, pat.odo > 10, pat.odo + " m driven");
+    // engine sounds: after a key press the nearest running AI vehicles are heard, panned and faded with distance
+    const snd = await ev(async () => {
+      const f = TacSim.fleet, v = f.vehicles.find(v => v.type === "truck" || v.type === "apc"), env = TacSim.world.env;
+      v.ai.task = "patrol"; v.ai.wait = 999;   // engine running, standing
+      TacSim.rig.position.set(v.x + 12, env.height(v.x + 12, v.z), v.z);
+      await new Promise(r => setTimeout(r, 400));
+      return { audio: f.describe().audio, heard: f.describe().heard, id: v.id };
+    });
+    check(`${id}: engine sounds of the AI vehicles nearby`, snd.audio && snd.heard.some(h => h.id === snd.id && h.loud > .5) && snd.heard.length <= 3, snd.heard.map(h => h.type + " " + h.d + " m").join(", "));
     const radio = await ev(() => TacSim.radio.log.length);
     check(`${id}: radio messages logged`, radio >= 5, radio + " messages");
   }

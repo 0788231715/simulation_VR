@@ -66,7 +66,10 @@ function rotorGeo(blades, len, width, color = C.black, axis = "y") {
 
 // ---- the vehicles ----------------------------------------------------------------------------------------------------
 // Each returns { body, lights, spin: [{ geo, x, y, z, axis, rate }], turret?: { geo, x, y, z } , seat: [x, y, z] (driver's eye),
-//                chase: [distance, height] }
+//                chase: [distance, height], ride?: [[x, y, z, yaw, pose], ...] }
+// ride: where the squad's soldiers are seen when they ride along (feet position, facing yaw with 0 = rear (+Z),
+// pose "sit" or "hatch" (standing in a roof hatch)); soldiers beyond the list ride out of sight inside.
+const Q = Math.PI / 2;
 const BUILD = {
   lmv() {
     const k = new Kit();
@@ -82,10 +85,16 @@ const BUILD = {
     k.box(2.4, 1.6, 2.2, C.olive, 0, 1.7, -2.9).box(2.2, .7, .08, C.glass, 0, 2.15, -4.01).box(2.5, .5, 7.8, C.dark, 0, 1.0, -.2);   // cab, windscreen, chassis
     k.box(2.5, .5, 5.2, C.olive, 0, 1.5, 1.3);                                                        // load bed
     const cover = new THREE.CylinderGeometry(1.25, 1.25, 5.1, 12, 1, false, 0, Math.PI); cover.scale(1, .75, 1);
-    k.add(cover, C.canvas, 0, 1.75, 1.3, Math.PI / 2, 0, Math.PI / 2).box(2.5, .9, 5.1, C.canvas, 0, 2.2, 1.3);   // canvas tilt over the bed
+    k.add(cover, C.canvas, 0, 3.0, 1.3, Math.PI / 2, 0, Math.PI / 2);                              // canvas roof, sides rolled up
+    for (const s of [-1, 1]) {
+      k.box(.08, .4, 5.1, C.olive, s * 1.21, 1.95, 1.3).box(.12, .2, 5.1, C.canvas, s * 1.2, 2.95, 1.3);   // side rail, rolled-up side curtain
+      k.box(.42, .1, 4.6, C.dark, s * .98, 2.2, 1.45);                                           // troop bench
+      for (const z of [-1.1, 1.3, 3.7]) k.box(.06, 1.1, .06, C.dark, s * 1.21, 2.5, z);           // tilt posts
+    }
     for (const z of [-2.8, .9, 2.4]) for (const s of [-1, 1]) k.wheel(.55, .45, s * 1.1, .55, z);
     for (const s of [-1, 1]) k.light(0xfff2c0, s * .9, 1.2, -4.02, .09);
-    return { ...k.finish(), seat: [-.55, 2.5, -3.0], chase: [13, 5] };
+    return { ...k.finish(), seat: [-.55, 2.5, -3.0], chase: [13, 5],
+      ride: [[.68, 1.75, -.2, -Q, "sit"], [-.68, 1.75, .5, Q, "sit"], [.68, 1.75, 1.3, -Q, "sit"], [-.68, 1.75, 2.0, Q, "sit"], [.68, 1.75, 2.8, -Q, "sit"], [-.68, 1.75, 3.5, Q, "sit"]] };
   },
   tanker() {
     const k = new Kit();
@@ -100,10 +109,12 @@ const BUILD = {
     k.box(2.7, 1.5, 6.4, C.olive, 0, 1.55, .4).box(2.7, 1.0, 1.4, C.olive, 0, 1.3, -3.3, -.6);   // hull and sloped glacis
     k.box(2.75, .3, 7.4, C.dark, 0, .95, 0).box(1.2, .6, 1.1, C.dark, -.5, 2.55, -1.5);           // skirt, driver's cupola
     k.box(.5, .3, .05, C.glass, -.5, 2.55, -2.07).box(1.8, 1.2, .1, C.dark, 0, 1.55, 3.62);       // vision block, rear door
+    for (const s of [-1, 1]) k.cyl(.42, .42, .12, C.dark, s * .6, 2.34, 2.5, 0, 0, 0, 12);       // rear roof hatches (air sentries)
     for (const z of [-2.4, 0, 2.4]) for (const s of [-1, 1]) k.wheel(.62, .5, s * 1.25, .62, z);
     for (const s of [-1, 1]) k.light(0xfff2c0, s * 1.0, 1.35, -3.95, .08);
     const t = new Kit(); t.cyl(.75, .85, .55, C.olive, 0, .27, 0).cyl(.06, .06, 1.9, C.black, 0, .35, -1.3, Math.PI / 2);   // small remote turret
-    return { ...k.finish(), turret: { geo: t.finish().body, x: .4, y: 2.3, z: .3 }, seat: [-.5, 2.9, -1.6], chase: [12, 4.5] };
+    return { ...k.finish(), turret: { geo: t.finish().body, x: .4, y: 2.3, z: .3 }, seat: [-.5, 2.9, -1.6], chase: [12, 4.5],
+      ride: [[.6, 1.45, 2.5, Q / 2, "hatch"], [-.6, 1.45, 2.5, -Q / 2, "hatch"]] };
   },
   mbt() {
     const k = new Kit();
@@ -141,15 +152,25 @@ const BUILD = {
   },
   heli({ medical = false } = {}) {
     const k = new Kit();
-    const hull = new THREE.CapsuleGeometry(1.25, 4.6, 4, 12); hull.rotateX(Math.PI / 2); hull.scale(1, 1.15, 1);
-    k.add(hull, C.olive, 0, 1.9, -.6).box(2.2, 1.0, .1, C.glass, 0, 2.5, -3.85, -.5).box(.1, .8, 1.4, C.glass, 1.2, 2.3, -2.6).box(.1, .8, 1.4, C.glass, -1.2, 2.3, -2.6);
+    if (medical) { const hull = new THREE.CapsuleGeometry(1.25, 4.6, 4, 12); hull.rotateX(Math.PI / 2); hull.scale(1, 1.15, 1); k.add(hull, C.olive, 0, 1.9, -.6); }
+    else {   // the utility helicopter flies with its cabin doors open: nose, cabin frame, rear fuselage
+      const nose = new THREE.SphereGeometry(1.25, 12, 6, 0, Math.PI * 2, 0, Q); nose.rotateX(-Q); nose.scale(1, 1.15, 1);
+      const tube = (len, z) => { const g = new THREE.CylinderGeometry(1.25, 1.25, len, 12); g.rotateX(Q); g.scale(1, 1.15, 1); k.add(g, C.olive, 0, 1.9, z); };
+      const tail = new THREE.SphereGeometry(1.25, 12, 6, 0, Math.PI * 2, 0, Q); tail.rotateX(Q); tail.scale(1, 1.15, 1);
+      k.add(nose, C.olive, 0, 1.9, -2.9).add(tail, C.olive, 0, 1.9, 1.7); tube(1.3, -2.25); tube(.8, 1.3);
+      k.box(2.4, .3, 2.5, C.olive, 0, .72, -.35).box(2.4, .3, 2.5, C.olive, 0, 3.2, -.35);                  // cabin floor and roof
+      k.box(.6, .5, 2.3, C.dark, 0, 1.1, -.35).box(.12, .6, 2.3, C.dark, 0, 1.6, -.35);                   // back-to-back bench
+      for (const s of [-1, 1]) for (const z of [-1.55, .85]) k.box(.1, 2.2, .12, C.olive, s * 1.15, 1.95, z);   // door frames
+    }
+    k.box(2.2, 1.0, .1, C.glass, 0, 2.5, -3.85, -.5).box(.1, .8, 1.4, C.glass, 1.2, 2.3, -2.6).box(.1, .8, 1.4, C.glass, -1.2, 2.3, -2.6);
     k.box(1.3, .7, 2.6, C.olive, 0, 3.15, -.6);                                                    // engine housing
     k.cyl(.42, .2, 7.2, C.olive, 0, 2.45, 5.2, Math.PI / 2, 0, 0, 8).box(.1, 1.6, 1.1, C.olive, 0, 3.2, 8.5, .3).box(2.0, .08, .6, C.olive, 0, 2.5, 7.6);   // tail boom, fin, stabiliser
     for (const s of [-1, 1]) { k.box(.12, .12, 4.2, C.black, s * 1.1, .06, -.6); k.box(.08, .7, .08, C.black, s * 1.0, .4, -2.0); k.box(.08, .7, .08, C.black, s * 1.0, .4, .8); }   // skids
     if (medical) k.crossPanel(1.3, 1.27, 2.0, .4, 1).crossPanel(1.3, -1.27, 2.0, .4, -1).crossPanel(1.6, 0, 3.52, -.6, 3);
     k.light(0xff2020, -1.3, 2.0, -1.5).light(0x20ff40, 1.3, 2.0, -1.5).light(0xffffff, 0, 3.0, 8.9);
     return { ...k.finish(), spin: [{ geo: rotorGeo(4, 7.6, .45), x: 0, y: 3.75, z: -.6, axis: "y", rate: 28 }, { geo: rotorGeo(2, 1.2, .2, C.black, "x"), x: .25, y: 3.3, z: 8.6, axis: "x", rate: 60 }],
-      seat: [.45, 2.7, -3.1], chase: [22, 8] };
+      seat: [.45, 2.7, -3.1], chase: [22, 8],
+      ride: medical ? null : [[.55, .87, -1.0, Q, "sit"], [-.55, .87, -1.0, -Q, "sit"], [.55, .87, .3, Q, "sit"], [-.55, .87, .3, -Q, "sit"]] };
   },
   escort() {
     const k = new Kit();
@@ -212,7 +233,7 @@ export function makeVehicle(type) {
   let lights = null;
   if (m.lights) { lights = new THREE.Mesh(m.lights, lightMat); lights.visible = false; g.add(lights); }
   g.name = "vehicle-" + type;
-  g.userData = { type, spinners, turret, lights, seat: m.seat, chase: m.chase };
+  g.userData = { type, spinners, turret, lights, seat: m.seat, chase: m.chase, ride: m.ride || null };
   return g;
 }
 

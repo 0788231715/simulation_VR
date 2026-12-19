@@ -10,6 +10,18 @@ def accuracy(shots: int, hits: int) -> float:
 
 
 def rate(mode: str, acc: float, score: int, details: dict) -> str:
+    if mode.startswith("op-"):
+        # 3D operations (disaster, humanitarian, engineering, medical, logistics, communications): the score is the
+        # percentage of objectives met; safety breaches cap the rating. PLACEHOLDER thresholds, as above.
+        if details.get("outcome") == "abandoned":
+            return "Not completed"
+        if details.get("safety_breaches", 0):
+            return "Needs improvement"
+        if score >= 90:
+            return "Excellent"
+        if score >= 60:
+            return "Competent"
+        return "Needs practice"
     if mode == "fibua":
         if details.get("outcome") != "cleared":
             return "Not qualified"

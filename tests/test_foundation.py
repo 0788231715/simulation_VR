@@ -321,15 +321,18 @@ def test_catalogue(admin, inst):
     all_ = tr.get("/api/catalogue").json()
     assert len(all_) == 77 and {c["kind"] for c in all_} == {"operation", "training"}
     assert all(c["notes"] for c in all_ if c["status"] != "not_built")
-    assert [sum(c["status"] == s for c in all_) for s in ("available", "partial", "not_built")] == [1, 12, 64]
-    assert [c["code"] for c in tr.get("/api/catalogue", params={"status": "available"}).json()] == ["OP-H4"]
-    assert {c["code"] for c in tr.get("/api/catalogue", params={"q": "jungle"}).json()} == {"OP-A1"}
+    # migration 0012 brought the seed up to date with what is built and tested; each note says owner review is pending
+    assert [sum(c["status"] == s for c in all_) for s in ("available", "partial", "not_built")] == [77, 0, 0]
+    assert all("owner review pending" in c["notes"] for c in all_ if c["code"] != "OP-H4")
+    assert next(c for c in all_ if c["code"] == "OP-C1")["features"][0] == "op:flood"
+    assert {c["code"] for c in tr.get("/api/catalogue", params={"q": "jungle"}).json()} == {"OP-A1", "OP-A3"}
     assert len(tr.get("/api/catalogue", params={"kind": "training"}).json()) == 14
     assert tr.get("/api/catalogue", params={"status": "done"}).status_code == 422
     jungle = next(c for c in all_ if c["code"] == "OP-A1")
     assert inst.patch(f"/api/catalogue/{jungle['id']}", json={"status": "available"}).status_code == 403
+    assert admin.patch(f"/api/catalogue/{jungle['id']}", json={"status": "not_built", "notes": ""}).json()["status"] == "not_built"
     assert admin.patch(f"/api/catalogue/{jungle['id']}", json={"status": "available"}).status_code == 400   # evidence needed
-    r = admin.patch(f"/api/catalogue/{jungle['id']}", json={"description": "Dense tropical jungle (planned, Phase 4)"})
+    r = admin.patch(f"/api/catalogue/{jungle['id']}", json={"description": "Dense tropical jungle (Phase 4)"})
     assert r.status_code == 200 and r.json()["status"] == "not_built"
     assert audit_rows("catalogue.updated")[-1][1] == "OP-A1"
     _, _, before, after, _ = audit_rows("catalogue.updated")[-1]

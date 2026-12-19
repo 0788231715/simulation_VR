@@ -11,6 +11,10 @@ import * as jungle from "./environments/jungle.js";
 import * as urban from "./environments/urban.js";
 import * as desert from "./environments/desert.js";
 import * as savannah from "./environments/savannah.js";
+import * as mountain from "./environments/mountain.js";
+import * as agricultural from "./environments/agricultural.js";
+import * as wetland from "./environments/wetland.js";
+import * as camp from "./environments/camp.js";
 
 const fromModule = m => ({ info: m.info, profile: m.profile, spawn: m.spawn, build: ctx => m.build(ctx) });
 defineEnvironment(fromModule(village));
@@ -18,6 +22,10 @@ defineEnvironment(fromModule(jungle));
 defineEnvironment(fromModule(urban));
 defineEnvironment(fromModule(desert));
 defineEnvironment(fromModule(savannah));
+defineEnvironment(fromModule(mountain));
+defineEnvironment(fromModule(agricultural));   // gap 4: agricultural valley, wetland and military camp
+defineEnvironment(fromModule(wetland));
+defineEnvironment(fromModule(camp));
 defineEnvironment({
   info: { id: "plain", name: "Plain training ground (original)", note: "Simulated environment",
     summary: "The original flat grass training ground with the range.", climate: "Mild", size: "200 x 200 m", features: ["Range"] },

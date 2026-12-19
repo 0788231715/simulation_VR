@@ -57,7 +57,8 @@ Needs the built trainer (`npm run build` in `frontend/`), the server running, Go
 |---|---|
 | `smoke.mjs` | Every mode: armoury, the drills, ranges, FIBUA, equipment viewer, results, offline scores |
 | `engine.mjs` | Environment engine: zones, walking and ground following, collision, interaction, save and restore, unloading on switch |
-| `environments.mjs` | Jungle, urban, desert and savannah: loading, switching, unloading, selection screen |
+| `environments.mjs` | Jungle, urban, desert, savannah, mountain, agricultural, wetland and camp: loading, switching, unloading, selection screen, budgets |
+| `operations.mjs` | The 26 operations: catalogue coverage, set-up in their environment, task points and objectives (a generic driver plus scripted walkthroughs for the movement-driven ones), after-action review saved to the server, clean ending; the radio model (signal, queue, runner, relay, panel) |
 | `vehicles.mjs` | Part D, per environment (`ENVS`, default savannah, village, jungle): the fleet is built and moves, squad orders, the trainee's drone, driving a vehicle, flying a helicopter, the medic going to a casualty, radio log, draw calls and triangles with the fleet shown |
 | `characters.mjs` | People: roles, schedules, navigation, movement states, interaction, distance handling |
 | `conditions.mjs` | Weather, time of day, lighting, effects on visibility and movement |

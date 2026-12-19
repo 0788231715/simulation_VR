@@ -4,7 +4,7 @@
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE, OUT = process.env.OUT, TIER = process.env.TIER || "low";
-const ENVS = (process.env.ENVS || "jungle,urban,desert,savannah").split(",");
+const ENVS = (process.env.ENVS || "jungle,urban,desert,savannah,mountain,agricultural,wetland,camp").split(",");
 const CALLS = 250, TRIS = 500000;
 let passed = 0, failed = 0;
 const check = (name, ok, info = "") => { ok ? passed++ : failed++; console.log((ok ? "PASS " : "FAIL ") + name + (info ? "  [" + info + "]" : "")); };

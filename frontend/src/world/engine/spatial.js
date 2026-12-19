@@ -32,6 +32,18 @@ export class Colliders {
     return this._insert({ type: "box", x, z, hw: w / 2, hd: d / 2, c: Math.cos(rot), s: Math.sin(rot), reach: Math.hypot(w, d) / 2, tag });
   }
 
+  // Take a shape away again (a bridge gap that has been bridged, debris that has been cleared). Returns true if found.
+  remove(s) {
+    const i = this.shapes.indexOf(s);
+    if (i < 0) return false;
+    this.shapes.splice(i, 1);
+    this._cells(s.x - s.reach, s.z - s.reach, s.x + s.reach, s.z + s.reach, k => {
+      const list = this.cells.get(k), j = list ? list.indexOf(s) : -1;
+      if (j >= 0) list.splice(j, 1);
+    });
+    return true;
+  }
+
   // Shapes overlapping a circle at (x, z) of radius r
   query(x, z, r = 0) {
     const out = [], seen = new Set();

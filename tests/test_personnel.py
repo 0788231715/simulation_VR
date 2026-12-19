@@ -142,3 +142,23 @@ def test_course_session_reaches_the_schedule(staff):
     e = ok(i1.get("/api/r/schedule_entries", params={"personnel_id": p["id"]}))["items"]
     assert e[0]["course_session_id"] == s["id"] and e[0]["kind"] == "training"
     assert ok(i1.get(f"/api/personnel/{p['id']}/summary"))["training"] is not None
+
+
+def test_world_roster_for_the_3d_trainer(staff):
+    """Gap 2: personnel records drive the 3D characters. Readiness-level fields only, scoped, login required."""
+    i1, tr = staff["inst1"], staff["tr"]
+    p = ok(i1.post("/api/r/personnel", json={"service_no": "TS-9020", "full_name": "Eve Example", "grade": "corporal",
+                                               "position": "Section medic"}), 201)
+    ok(i1.post("/api/r/schedule_entries", json={"personnel_id": p["id"], "kind": "fitness", "title": "Morning run",
+                                                "starts_at": iso(500), "ends_at": iso(501)}), 201)
+    w = ok(i1.get("/api/personnel/world", params={"at": iso(500.5)}))
+    me = next(x for x in w["people"] if x["service_no"] == "TS-9020")
+    assert me["state"] == "fitness" and me["grade"] == "corporal" and me["position"] == "Section medic"
+    assert me["until"].startswith((T0 + timedelta(hours=501)).date().isoformat())
+    assert w["linked"] is True and set(me) == {"id", "service_no", "name", "grade", "position", "department", "state", "text", "until"}   # nothing private
+    later = next(x for x in ok(i1.get("/api/personnel/world", params={"at": iso(510)}))["people"] if x["service_no"] == "TS-9020")
+    assert later["state"] == "available" and later["until"] is None
+    assert len(ok(i1.get("/api/personnel/world", params={"limit": 1}))["people"]) == 1
+    # no permission or no login: an empty list with the reason (the trainer keeps fictional characters)
+    assert ok(tr.get("/api/personnel/world")) | {"at": None} == {"at": None, "people": [], "linked": False, "reason": "no personnel permission"}
+    assert ok(TestClient(app).get("/api/personnel/world"))["reason"] == "not logged in to the dashboard"

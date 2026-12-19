@@ -23,6 +23,18 @@ test("colliders: circles and rotated boxes block, push out and clear lines", () 
   assert.equal(c.count, 2);
 });
 
+test("colliders: remove takes a shape out of every cell it covered (operation debris, cleared obstacles)", () => {
+  const c = new Colliders(4);
+  const keep = c.circle(0, 0, 1, "tree"), wall = c.box(6, 0, 10, 1, 0, "debris");
+  assert.equal(c.blocked(9, 0, .2), true);
+  assert.equal(c.remove(wall), true);
+  assert.equal(c.blocked(9, 0, .2), false, "no cell still holds the removed box");
+  assert.equal(c.blocked(3, 0, .2), false);
+  assert.equal(c.segmentClear(2, 0, 12, 0, .3), true);
+  assert.equal(c.remove(wall), false, "removing twice is harmless");
+  assert.equal(c.count, 1); assert.equal(c.blocked(0, .5, .1), true, "other shapes untouched"); void keep;
+});
+
 test("zones: rectangles, circles and polygons", () => {
   const z = new Zones();
   z.add({ id: "r", kind: "training", shape: { type: "rect", x0: 0, z0: 0, x1: 10, z1: 10 } });

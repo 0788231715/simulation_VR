@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { SHADOW_ONLY } from "./layers.js";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { renderer, scene, rig, groups } from "./scene.js";
-import { quality, dynRes } from "./quality.js";
+import { quality, dynRes, baseRatio } from "./quality.js";
 import { updateRain } from "./rain.js";
 
 const LATITUDE = -1.95 * Math.PI / 180;
@@ -214,7 +214,7 @@ export function updateEnvironment(dt, t) {
 export function applyQuality() {
   const q = quality.settings;
   dynRes.scale = 1;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
+  renderer.setPixelRatio(baseRatio());
   renderer.setSize(innerWidth, innerHeight);
   if (renderer.shadowMap.type !== q.shadowType) {
     renderer.shadowMap.type = q.shadowType;

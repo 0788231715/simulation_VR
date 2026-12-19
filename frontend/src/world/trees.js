@@ -61,6 +61,14 @@ const culmTex = () => canvasTex(64, 256, (x, w, h) => {
   for (let y = 0; y < h; y += 64) { x.fillStyle = "#3a4a1a"; x.fillRect(0, y, w, 4); x.fillStyle = "rgba(240,240,200,.35)"; x.fillRect(0, y + 4, w, 2); }
 });
 
+// One broad leaf filling the card (rosette plants): a lance-shaped blade with a pale midrib
+const bladeTex = (seed, cols) => canvasTex(64, 256, (x, w, h) => {
+  const r = rng(seed), g = x.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, cols[0]); g.addColorStop(.5, cols[1]); g.addColorStop(1, cols[2] || cols[0]);
+  x.fillStyle = g; x.beginPath(); x.moveTo(w / 2, h); x.bezierCurveTo(-w * .1, h * .6, w * .1, h * .1, w / 2, 0); x.bezierCurveTo(w * .9, h * .1, w * 1.1, h * .6, w / 2, h); x.fill();
+  x.strokeStyle = "rgba(230,235,210,.45)"; x.lineWidth = 2; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 4); x.stroke();
+  x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; for (let k = 0; k < 14; k++) { const y = h * (.15 + k * .055); x.beginPath(); x.moveTo(w / 2, y); x.lineTo(w * (.2 + r() * .1), y - 10); x.moveTo(w / 2, y); x.lineTo(w * (.8 - r() * .1), y - 10); x.stroke(); }
+});
 // Beard moss / lichen hanging from cloud-forest branches
 const beardTex = () => canvasTex(64, 256, (x, w, h) => {
   const r = rng(91);
@@ -291,6 +299,50 @@ export const SPECIES = {
     const blades = [];
     for (let i = 0; i < 4; i++) { const g = new THREE.PlaneGeometry(1.3, 2); g.translate(0, 1, 0); g.rotateY(i * Math.PI / 4 + rnd() * .3); blades.push(g); }
     return { parts: [{ geo: merge(blades), mat: leafMaterial(tuftTex(["#a89a52", "#b8a85e", "#8f8a44", "#c4b46a"], 113), .14), shadow: false }], radius: 0 };
+  },
+  // Tree heath (giant heather, mountain heath zone, 6 m): twisted grey trunks, clouds of fine needle-like foliage
+  heath(rnd) {
+    const bark = barkMaterial("moss_wood", 0x8a8a80, 0x4a4a40);
+    const stems = [], crown = [];
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + rnd() * .8, r = .6 + rnd() * .8, top = 4.2 + rnd() * 1.6, ex = Math.cos(a) * r, ez = Math.sin(a) * r;
+      stems.push(tube([[0, 0, 0], [ex * .3 + (rnd() - .5) * .4, 1.6, ez * .3], [ex * .8, 3, ez * .8 + (rnd() - .5) * .3], [ex, top, ez]], .14, .05, 5, 5));
+      for (let k = 0; k < 3; k++) crown.push(cluster(rnd, 2, 1.8, ex * (.7 + k * .15) + (rnd() - .5), top - 1.4 + k * .7, ez * (.7 + k * .15) + (rnd() - .5), .8, .8));
+    }
+    const leaves = leafMaterial(leafTex(131, ["#4a5a32", "#5a6a3a", "#3e4e2a", "#6a7244"], { shape: "needle", count: 700, size: .9 }), .01);
+    return { parts: [{ geo: merge(stems), mat: bark, shadow: true }, { geo: merge(crown), mat: leaves, shadow: true }], radius: .25 };
+  },
+  // Giant groundsel (alpine zone, 4-6 m): a thick corky trunk, a skirt of dead leaves, branches each ending in a
+  // large cabbage-like rosette of broad grey-green leaves
+  groundsel(rnd) {
+    const bark = new THREE.MeshStandardMaterial({ color: 0x6e6450, roughness: 1 });
+    const stems = [tube([[0, 0, 0], [.05, 1.6, 0], [0, 2.6, .05]], .32, .26, 3, 7)], rosettes = [];
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + rnd(), r = n > 1 ? .7 + rnd() * .5 : 0, top = 3.6 + rnd() * 1.4, ex = Math.cos(a) * r, ez = Math.sin(a) * r;
+      stems.push(tube([[0, 2.4, 0], [ex * .7, 2.9, ez * .7], [ex, top, ez]], .24, .2, 3, 6));
+      for (let k = 0; k < 14; k++) { const g = archedLeaf(1.05 + rnd() * .4, .5, k / 14 * Math.PI * 2 + rnd() * .3, k % 2 ? 1.3 : .8, k % 2 ? .9 : 1.3, 3); g.translate(ex, top - .15, ez); rosettes.push(g); }   // outer leaves spread, inner ones upright
+    }
+    const skirt = new THREE.CylinderGeometry(.5, .42, 1.8, 8, 1, true); skirt.translate(0, 1.7, 0);   // dead leaves clinging to the trunk
+    const leaves = leafMaterial(bladeTex(137, ["#5f7a4e", "#8ea874", "#6f8a5a"]), .1);
+    const dead = leafMaterial(tuftTex(["#8a7a5a", "#7a6a4a", "#9a8a68"], 139), .2);
+    return { parts: [{ geo: merge(stems), mat: bark, shadow: true }, { geo: merge(rosettes), mat: leaves, shadow: true }, { geo: skirt, mat: dead, shadow: false }], radius: .35 };
+  },
+  // Giant lobelia (alpine zone, 2-3 m): a rosette of long leaves and a tall column-shaped flower spike
+  lobelia(rnd) {
+    const rosette = [];
+    for (let k = 0; k < 14; k++) rosette.push(archedLeaf(.7 + rnd() * .25, .26, k / 14 * Math.PI * 2, .7, 1.1, 3));
+    const spike = new THREE.CylinderGeometry(.16, .22, 2.2, 8, 4); spike.translate(0, 1.4, 0);
+    { const p = spike.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - .3) / 2.2, k = Math.sin(Math.min(1, t * 1.2) * Math.PI) * .25 + .85; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } spike.computeVertexNormals(); }
+    const leaves = leafMaterial(bladeTex(149, ["#4e6a32", "#6a8a44", "#5a7a3a"]), .1);
+    const bracts = new THREE.MeshStandardMaterial({ color: 0x8a9a7a, roughness: .95 });   // the hairy grey-green bracts of the spike
+    return { parts: [{ geo: merge(rosette), mat: leaves, shadow: false }, { geo: spike, mat: bracts, shadow: true }], radius: 0 };
+  },
+  // Tussock grass of the alpine moorland (0.8 m)
+  tussock(rnd) {
+    const blades = [];
+    for (let i = 0; i < 3; i++) { const g = new THREE.PlaneGeometry(1.1, .9); g.translate(0, .45, 0); g.rotateY(i * Math.PI / 3 + rnd() * .3); blades.push(g); }
+    return { parts: [{ geo: merge(blades), mat: leafMaterial(tuftTex(["#9a9a62", "#8a8a56", "#a8a46e", "#7a7e4c"], 151), .14), shadow: false }], radius: 0 };
   },
   // Liana: a hanging woody vine with leaves
   liana(rnd) {

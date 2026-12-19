@@ -24,6 +24,7 @@ import { rng } from "../world/noise.js";
 import { disposeTree } from "../render/dispose.js";
 import { centroid } from "../world/engine/zones.js";
 import { onEnvironment } from "../world/engine/engine.js";
+import { recordActivity, recordTalk } from "./personnel.js";
 
 export const LIMITS = { low: 10, medium: 16, high: 24 };   // controlled entity counts (spawn refuses more than 2x)
 export const SHADOW_CASTERS = { low: 4, medium: 6, high: 8 };   // only the nearest people cast shadows
@@ -66,6 +67,10 @@ export const MIX = {
   urban: { civilian: .5, staff: .15, medic: .1, vendor: .15, engineer: .1 },
   desert: { logistics: .3, engineer: .2, staff: .2, civilian: .2, medic: .1 },
   savannah: { trainee: .4, instructor: .1, medic: .15, engineer: .15, logistics: .2 },
+  mountain: { trainee: .35, instructor: .1, medic: .15, logistics: .15, civilian: .25 },
+  agricultural: { civilian: .7, vendor: .1, medic: .05, engineer: .05, logistics: .1 },
+  wetland: { civilian: .6, medic: .1, engineer: .1, logistics: .1, trainee: .1 },
+  camp: { trainee: .5, instructor: .15, medic: .1, engineer: .08, logistics: .1, staff: .07 },
 };
 const GIVEN = ["Amani", "Baraka", "Chiku", "Dalia", "Eno", "Femi", "Gita", "Hasani", "Ines", "Jomo", "Kesi", "Lado", "Mira", "Nuru", "Oren", "Pili", "Rafi", "Sana", "Tumi", "Wema", "Yara", "Zawadi"];
 const FAMILY = ["Abara", "Bentu", "Cira", "Doma", "Eluo", "Faro", "Gemo", "Hali", "Iru", "Kato", "Lemi", "Moro", "Nyeri", "Sefu"];
@@ -175,6 +180,8 @@ export function clear() {
 
 // ---- activities and places ------------------------------------------------------------------------------------------
 function activityAt(ch, hours) {
+  const rec = ch.record && recordActivity(ch, hours);   // a character linked to a personnel record follows its schedule (gap 2)
+  if (rec) return rec;
   const h = ((hours - ch.shift) % 24 + 24) % 24;
   for (const [a, b, act] of ch.cfg.schedule) if (h >= a && h < b) return { act, until: (b + ch.shift + 24) % 24 };
   return { act: "rest", until: hours + 1 };
@@ -392,7 +399,7 @@ export function talkTo(ch, eye) {
   if (!ch || ch.hidden) return null;
   const now = activityAt(ch, clockState.hours), next = nextActivity(ch, clockState.hours);
   const doing = ch.goal ? "on my way: " + (ACT_TEXT[ch.activity] || ch.activity) : ACT_TEXT[ch.activity] || "here";
-  const text = ch.name + " (" + ch.label + ", fictional): “" + cap(doing) + " until " + hhmm(now.until) + ", then " + (ACT_TEXT[next] || next) + ".”";
+  const text = recordTalk(ch) || ch.name + " (" + ch.label + ", fictional): “" + cap(doing) + " until " + hhmm(now.until) + ", then " + (ACT_TEXT[next] || next) + ".”";
   ch.talk = { t: 5 }; ch.speed = 0; ch.path = null; setState(ch, "talking");
   record(ch, "talked with the trainee");
   emit("talked", ch);

@@ -19,7 +19,7 @@ import { setMode } from "./modes/router.js";
 import { TacAPI } from "./net/api.js";
 import { hud } from "./ui/panel.js";
 import { menu, setupXR, xrMove } from "./input/xr.js";
-import { initQuality, quality, saveQualityChoice, dynRes } from "./render/quality.js";
+import { initQuality, quality, saveQualityChoice, dynRes, baseRatio } from "./render/quality.js";
 import { applyQuality, setTimeOfDay, updateEnvironment, clockState, TIMES, sunElevation, shadowGroups, setWeather, weather, daylight } from "./render/environment.js";
 import { setEnvironment, selectEnvironment, savedEnvironment, world, environments, buildEnvironmentPanel, updateWorld } from "./world/environmentManager.js";
 import { populate, updateVillagers, villagers } from "./world/villagers.js";
@@ -34,6 +34,10 @@ import { setAnisotropy } from "./world/materials.js";
 import { startAmbience, setAmbience, updateAmbience } from "./core/ambience.js";
 import { assets } from "./assets/assetManager.js";
 import { updateStats, showStats, perf } from "./ui/stats.js";
+import { ops, OPS } from "./ops/runtime.js";
+import { comms } from "./ops/comms.js";
+import { initOperations, startOp, showOperations } from "./ops/panel.js";
+import { personnelLink } from "./characters/personnel.js";
 import { setupControls, wireButtons, trigger, keyboardAim, keyboardMove, readGamepad, gamepadAim, deadzone, mouse } from "./input/controls.js";
 
 $("rules").innerHTML = RULES.map(r => "<li>" + r + "</li>").join("");
@@ -75,6 +79,10 @@ async function chooseEnvironment(id) {
 }
 $("env").onchange = e => { e.target.blur(); chooseEnvironment(e.target.value); };
 buildEnvironmentPanel(chooseEnvironment);
+// 3D operations (integration gaps 1, 3, 5): the Operations dialog, the radio net and the operation layers on the map
+initOperations({ loadEnvironment: chooseEnvironment, mode: setMode });
+fleet.mapLayers.push((c, X, Z) => comms.drawMap(c, X, Z), (c, X, Z) => ops.drawMap(c, X, Z));
+fleet.hudLines.push(() => ops.hudLine(), () => comms.hudLine(), () => personnelLink.hudLine());
 $("envBtn").onclick = () => { $("envPanel").hidden = false; $("envClose").focus(); };
 $("envClose").onclick = () => { $("envPanel").hidden = true; $("envBtn").focus(); };
 $("envPanel").addEventListener("keydown", e => { if (e.key === "Escape") $("envClose").click(); });
@@ -117,7 +125,8 @@ $("eqvBtn").onclick = e => { e.target.blur(); viewer.show(st.held); };
 // "new" when the instructions change, so a message (a result, a warning) is not missed.
 // "new" means the instructions say something different from when the menu folded; changes in numbers only
 // (distance walked, timers, counts) do not count.
-const gist = () => $("task").textContent.replace(/[\d.,:]+/g, "#").replace(/\s+/g, " ").trim();
+// running log lines (radio chatter, "log" class) are not news: they are shown in the radio panel too
+const gist = () => [...$("task").childNodes].filter(n => !n.classList?.contains("log")).map(n => n.textContent).join(" ").replace(/[\d.,:]+/g, "#").replace(/\s+/g, " ").trim();
 let seen = "", foldedAt = 0;
 function setMenu(open) {
   if (!open) { seen = gist(); foldedAt = performance.now(); }
@@ -185,6 +194,7 @@ renderer.setAnimationLoop(now => {
     const pv = fleet.player, remote = pv && (pv.type === "quad" || pv.type === "uav"), me = pv && !remote ? pv.s : (fleet.onFoot || rig.position);
     const env = world.env;
     if (env) squad.update(dt, { x: me.x, z: me.z, yaw: pv && !remote ? pv.s.yaw : (fleet.onFoot ? fleet.onFoot.yaw : st.yaw), onPath: !!env.roadAt(me.x, me.z) }, eye);
+    comms.update(dt); ops.update(dt);
   } else fleet.update(dt, t);
   if (st.rel > 0) { st.rel -= dt; if (st.rel <= 0) { st.ammo = st.w.mag; hud(); } }
   updateTest(dt);
@@ -195,7 +205,7 @@ renderer.setAnimationLoop(now => {
   updateEnvironment(dt, t);
   conditions.update(dt);
   updateWorld(dt, t);
-  cam.getWorldPosition(eye); updateVillagers(dt, eye);
+  cam.getWorldPosition(eye); updateVillagers(dt, eye); personnelLink.update();
   wind.value = t; wind.strength.value = weather.wind;
   updateAmbience(t, daylight(), weather.wind, weather.rain, eye);
   clockT -= dt; if (clockT <= 0) { clockT = .5; $("clock").textContent = "Simulated time " + hhmm(clockState.hours) + " (sun " + Math.round(sunElevation()) + "°)"; }
@@ -204,8 +214,9 @@ renderer.setAnimationLoop(now => {
 });
 
 // Read-only handle for tests and for checking the scene from the browser console.
-window.TacSim = { st, rig, cam, fibua, villagers, population, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment, explore,
-  fleet, squad, radio, VEHICLES,
+window.TacSim = { st, rig, cam, fibua, villagers, population, viewer, drills: { partUnder, neededPart }, focus, people: { loadPeople, makePerson }, quality, dynRes, baseRatio, clockState, setTimeOfDay, sunElevation, assets, perf, renderer, scene, shadowGroups, world, weather, setWeather, setEnvironment, explore,
+  fleet, squad, radio, VEHICLES, ops, comms, startOp, showOperations, personnelLink,
+  opsMeta: () => [...OPS.values()].map(o => ({ id: o.id, title: o.title, category: o.category, codes: o.codes, envs: o.envs, minutes: o.minutes })),
   loadEnvironment: chooseEnvironment, envLoading: () => world.loading, environments, conditions, nightLightState, terrainWet };
 
 connectSharedBoard();

@@ -7,6 +7,34 @@ as it is today, before any new environment or feature is added, with the budgets
 no run of the test produced the three valid runs a baseline needs.** The Phase 14 measurements after the
 optimisations (2026-12-15) are in the next section; the Phase 0 figures below are kept unchanged as the record.
 
+## Integration gaps (2026-12-19)
+
+**Change:** a pixel budget per quality tier (`render/quality.js`, `baseRatio`). Low draws at most about 1.05 million
+pixels and the browser scales the picture up to the window: a 1280×720 window is drawn at full size, a 1920×1080
+one at 1366×768 (item 4 below, "start below 100% resolution on large screens"). Medium caps at 2.4 and High at 4.2
+million pixels. The automatic resolution drop still works on top; `PIN_RES=1` now pins to the tier's budget.
+
+**Measurement: not comparable.** The laptop was on battery for the only run
+([gaps-2026-12-19-low.json](gaps-2026-12-19-low.json); the test flags it), and Windows lowers the graphics clock on
+battery: even the equipment viewer, which barely uses the GPU, was about twice as slow as on 2026-12-15. Low tier,
+one run, uncapped, resolution pinned:
+
+| Scene | 1280×720 | 1920×1080 window (drawn 1366×768) |
+|---|---|---|
+| Armoury | 20.0 ms, p90 36.5 | 30.2 ms, p90 52 |
+| Standing / moving targets | 16.1 / 15.2 ms, p90 33 | 31.3 / 31.0 ms, p90 43-44 |
+| Bench drill | 17.9 ms, p90 37 | 34.9 ms, p90 54 |
+| FIBUA | 50.1 ms, p90 92 | 56.8 ms, p90 79 |
+| Equipment viewer | 9.5 ms | 13.5 ms |
+| Draw calls, triangles | pass everywhere (FIBUA 224 draws, 379k) | same |
+| New environments (agricultural, wetland, camp), Low | 117-145 draws, 188-470k triangles: pass (environments.mjs) | |
+
+What this does and does not show: draw calls, triangles and GPU memory still pass, and the three new environments
+are within budget. Frame time is **not established**: these figures come from a battery-powered run and cannot be
+compared with the mains baseline. The FIBUA figure (50 ms here, 15-28 ms on mains on 2026-12-15) needs a mains run
+before anyone concludes it got worse. **To do (owner's machine, plugged in, nothing else running):**
+`BASE=http://localhost:8000/ BASELINE=1 node tests/perf.mjs`.
+
 ## Phase 14 final measurements (2026-12-15)
 
 Same machine, method and budgets as the baseline (nothing changed to make a check pass). Changes measured here:

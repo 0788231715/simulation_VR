@@ -34,6 +34,7 @@ const slot = (x, z, fx, fz, sx, sz) => [x - fz * sx - fx * sz, z + fx * sx - fz 
 const COVER_TAGS = ["tree", "rock", "log", "wall", "building", "tent", "generator", "well", "tank", "vehicle"];
 
 const fwd = yaw => [-Math.sin(yaw), -Math.cos(yaw)];
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export const squad = {
   members: [],
@@ -137,19 +138,20 @@ export const squad = {
     radio.say("2IC", "Mounting up: " + near.length + " boarding the " + v.def.name.toLowerCase() + ".");
     return near.length;
   },
-  // Everyone aboard gets out behind the vehicle and takes up all-round defence
-  dismount(v) {
+  // Everyone aboard gets out behind the vehicle (or round `at` = { x, z, yaw }) and takes up all-round defence
+  dismount(v, at = null) {
     if (!this.vehicle) return 0;
-    const [fx, fz] = fwd(v.yaw), back = v.def.length / 2 + 2;
+    const o = at || { x: v.x, z: v.z, yaw: v.yaw };
+    const [fx, fz] = fwd(o.yaw), back = at ? 2 : v.def.length / 2 + 2;
     let n = 0;
     this.members.forEach((m, i) => {
       if (!m.mounted && m.goal?.board) m.goal = null;
       if (!m.mounted) return;
-      const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * 1.5), x = v.x - fx * back + fz * side, z = v.z - fz * back - fx * side;
+      const side = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2) * 1.5), x = o.x - fx * back + fz * side, z = o.z - fz * back - fx * side;
       const p = this.env.collide(x, z, .35);
-      m.x = p.x; m.z = p.z; m.mounted = false; m.g.visible = true; n++;
+      m.x = p.x; m.z = p.z; m.mounted = false; m.g.visible = true; m.g.rotation.set(0, m.yaw + Math.PI, 0); m.anim = ""; n++;
     });
-    this.vehicle = null; this.order = "regroup"; this.facing = v.yaw; this.assignSectors();
+    this.vehicle = null; this.order = "regroup"; this.facing = o.yaw; this.assignSectors();
     if (n) radio.say("2IC", "Dismounted: " + n + " out, all-round defence.");
     return n;
   },
@@ -179,7 +181,7 @@ export const squad = {
       }
     }
     for (const m of this.members) {
-      if (m.mounted) continue;
+      if (m.mounted) { this.ride(m, dt, eye); continue; }
       let goal = m.goal, crouch = !!(goal && goal.crouch);
       if (m.busy) { goal = m.busy.goal; }
       else if (this.order === "follow" && !m.left) {
@@ -202,6 +204,22 @@ export const squad = {
     }
   },
 
+  // A soldier riding along: seen on the vehicle's seat for them (sitting, or standing in a hatch), else out of sight inside
+  ride(m, dt, eye) {
+    const v = this.vehicle, o = v && v.obj, seat = o && o.userData.ride && o.userData.ride[m.seat];
+    m.g.visible = !!(seat && o.visible);
+    if (!m.g.visible) return;
+    o.updateMatrixWorld();
+    m.g.position.copy(o.localToWorld(_p.set(seat[0], seat[1], seat[2])));
+    m.g.quaternion.copy(o.quaternion).multiply(_q.setFromAxisAngle(UP, seat[3]));
+    m.x = m.g.position.x; m.z = m.g.position.z; m.state = "idle";
+    if (m.p) {
+      const want = seat[4] === "sit" ? "sit" : "hatch";
+      if (m.anim !== want) { m.anim = want; if (want === "sit") m.p.play("Sitting_Idle_Loop", .3); else m.p.playSplit("Pistol_Idle_Loop", "Idle_Loop", .3); }
+      m.p.update(dt, eye);
+    }
+  },
+
   moveMember(m, goal, dt, trainee) {
     const env = this.env;
     if (!goal) { m.state = "idle"; return; }
@@ -210,7 +228,7 @@ export const squad = {
     if (m.path && m.pi < m.path.length) { [tx, tz] = m.path[m.pi]; if (Math.hypot(tx - m.x, tz - m.z) < .8) { m.pi++; if (m.pi < m.path.length) [tx, tz] = m.path[m.pi]; else { tx = goal.x; tz = goal.z; } } }
     const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz), stop = goal.follow ? 1.2 : .5;
     const far = Math.hypot(goal.x - m.x, goal.z - m.z);
-    if (goal.board && this.vehicle && far < this.vehicle.def.radius + 2.5) { m.mounted = true; m.g.visible = false; m.goal = null; m.state = "idle"; if (this.aboard === this.members.filter(x => !x.left).length) radio.say("2IC", "All aboard."); return; }
+    if (goal.board && this.vehicle && far < this.vehicle.def.radius + 2.5) { m.seat = this.aboard; m.mounted = true; m.g.visible = false; m.goal = null; m.state = "idle"; if (this.aboard === this.members.filter(x => !x.left).length) radio.say("2IC", "All aboard."); return; }
     if (far < stop) { m.state = "idle"; if (goal === m.goal && !goal.crouch && !goal.board && !m.busy) m.goal = null; return; }
     const run = goal.run || goal.board || far > 6 || (m.busy && far > 2);
     const speed = (run ? 3.3 : 1.5) * Math.min(1, d / .6);
@@ -262,7 +280,7 @@ export const squad = {
   },
 
   describe() {
-    return { order: this.order, formation: this.formation, aboard: this.aboard, members: this.members.map(m => ({ id: m.id, role: m.role, name: m.name, x: +m.x.toFixed(1), z: +m.z.toFixed(1), state: m.state, mounted: m.mounted, busy: !!m.busy })) };
+    return { order: this.order, formation: this.formation, aboard: this.aboard, members: this.members.map(m => ({ id: m.id, role: m.role, name: m.name, x: +m.x.toFixed(1), z: +m.z.toFixed(1), state: m.state, mounted: m.mounted, seen: m.mounted ? m.g.visible : null, busy: !!m.busy })) };
   },
 };
 

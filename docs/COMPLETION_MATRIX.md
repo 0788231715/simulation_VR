@@ -11,7 +11,7 @@ than its evidence shows.
 | Tested | Implemented and covered by automated tests that pass |
 | Verified | Tested, and reviewed and accepted by the project owner |
 
-Last updated: 2026-12-15 (Phase 14 final verification).
+Last updated: 2026-12-19 (integration gaps 1-8).
 
 ## Phases (Part A §21)
 
@@ -21,7 +21,7 @@ Last updated: 2026-12-15 (Phase 14 final verification).
 | 1 Foundation | **Verified** | See "Phase 1 deliverables" below; accepted by the owner 2026-12-14 |
 | 2 Operations and training | **Tested** (full Phase 14 run passed) | See "Phase 2 deliverables" below |
 | 3 Environment engine | **Tested** (full Phase 14 run passed) | See "Phase 3 deliverables" below (second pass added roads, building components, queries, sound sources, asset fallback) |
-| 4 Environment expansion | **Tested** (full Phase 14 run passed) | Jungle, urban and desert built on the engine with selection screen; see "Phase 4 deliverables". Mountain, savannah and other future environments: not started (architecture ready) |
+| 4 Environment expansion | **Tested** (full Phase 14 run passed) | Jungle, urban and desert built on the engine with selection screen; see "Phase 4 deliverables". Savannah and mountain (Part D) and agricultural, wetland and camp (integration gaps) added since |
 | 5 Environmental simulation | **Tested** (full Phase 14 run passed) | See "Phase 5 deliverables" |
 | 6 Personnel and soldier life | **Tested** (full Phase 14 run passed) | Personnel module (records, schedule rules, protected medical and welfare, fitness scoring, approvals, readiness); see "Phase 6 deliverables". Daily life in the 3D world: Phase 7 |
 | 7 Characters and interaction | **Tested** (full Phase 14 run passed) | Character system with roles, schedules, navigation, movement states, interaction and distance handling in all four environments; see "Phase 7 deliverables" |
@@ -31,6 +31,7 @@ Last updated: 2026-12-15 (Phase 14 final verification).
 | 11 Communications and coordination | **Tested** (full Phase 14 run passed) | Announcements and emergency alerts with acknowledgement, messages with delivery and read status, simulated offline and degraded devices with recovery and event history, rule-based notifications from domain events, tasks with independent verification, incident reports with confidential details; audit protection for sensitive records; see "Phase 11 deliverables" |
 | 12 AI and analytics | **Tested** (full Phase 14 run passed) | Twelve explainable analyses (calculations, estimates, suggestions), resource estimate, report drafts with approval by a second person, optional AI drafting (off by default) with number checking, deterministic fallback and audit; see "Phase 12 deliverables" |
 | 13 Dashboard and integration | **Tested** (full Phase 14 run passed) | Overview home with role- and department-specific widgets, charts with table views, operations map, activity feed, global search, CSV export, per-account layout and theme, workflow chains checked end to end; see "Phase 13 deliverables" |
+| Integration gaps 1-8 (2026-12-19) | **Tested** (except 6 and 7) | See "Integration gaps" below |
 | 14 Optimisation and QA | **In progress** | Full QA run complete and passing (backend on Python 3.13 and 3.11, simulation, 3D and dashboard browser tests, security, migrations); draw-call, triangle, start-up and memory budgets now pass everywhere; **frame-time budget not met** in FIBUA (Low uncertain, Medium and High fail), High ranges and every 3D scene at 1920×1080; see "Final verification" |
 
 ## Phase 1 deliverables
@@ -436,6 +437,27 @@ refusing it; parallel requests from one account could fail on the notification c
 other tabs to their height and ran off narrow screens; the map grew with the page width.
 
 Checks run: pytest 82 passed (5 new in `tests/test_integration.py`); `frontend/tests/overview.mjs` 26/26 (new, stable over 3 repeated runs); every dashboard browser check in one pass on a fresh database: foundation 30/30, dashboard 26/26, training 12/12, personnel 11/11, logistics 12/12, support 15/15, humanitarian 13/13, comms 16/16, analytics 10/10, overview 26/26. `foundation.mjs` had not been rerun since Phase 1 and expected the Phase 1 tab lists and 7 built-in roles; it now reads the role count from the server. Three older checks relied on unscoped selectors or on running against an otherwise empty database; they are now scoped to the module panel and choose their records explicitly Screenshots: [screenshots/phase13](screenshots/phase13).
+
+## Integration gaps (2026-12-19)
+
+| Gap | Status | What was built | Evidence |
+|---|---|---|---|
+| 1 Exercises in 3D | Tested | 26 operations in eight catalogue categories (`frontend/src/ops/`): set-up in suited environments, task points, role-players, objectives, safety breaches, after-action review saved as `op-<id>` (server rating in `assessment/grader.py`) | `operations.mjs`: full run 135/136; the one failure (command) came from the test driver's fixed answers, fixed in the test and rerun 11/11; `test_grader.py` |
+| 2 Personnel ↔ 3D characters | Tested | `GET /api/personnel/world` (empty list with a reason without login or permission); the military characters take names, positions and schedule state from personnel records (`characters/personnel.js`) | `test_personnel.py`, `test_security.py` (public and trainee lists updated) |
+| 3 Communications in 3D | Tested | Radio model (`ops/comms.js`): range, terrain blocking, rain, outages, queue, relay, runner, radio panel (R) | `operations.mjs` radio checks |
+| 4 Environments | Tested | Agricultural valley, wetland and lakeshore, military training camp | `environments.mjs` 74/74 (all eight engine environments) |
+| 5 Engineering in 3D | Tested | Bridge, road, camp, maintenance and community operations | `operations.mjs` |
+| 6 Performance | **Open** | Pixel budget per tier; measurement on battery, not comparable | perf/README.md "Integration gaps" |
+| 7 Owner sign-off | **Open (owner)** | Checklist for the review | [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md) |
+| 8 Catalogue | Tested | Migration 0012: statuses, features and evidence for 76 entries, only where still seeded; every note says owner review pending | `test_foundation.py` |
+
+Other suites in this round: pytest 91 passed (full suite, run with SQLAlchemy's pure-Python modules because App
+Control blocks its compiled extension on this machine); unit tests 26/26; smoke 49/49, characters 26/26, input 21/21,
+menu 30/30, vehicles 89/91 in the long run, and the failing village checks (tank and ambulance across country)
+passed 32/32 on a rerun, so they are timing-sensitive on a loaded machine.
+Bugs found and fixed by these tests: the Operations dialog could not close (inline `display` beat `hidden`);
+role-player updates referred to a variable out of scope, which stopped an operation's timed checks; an empty prop
+group was passed to `add()`; radio chatter made the menu show "new".
 
 ## Final verification (Phase 14, 2026-12-15)
 

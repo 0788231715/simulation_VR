@@ -11,7 +11,7 @@
 //   SIZES=1280x720,1920x1080   window sizes to measure (default 1280x720)
 //   RUNS=3                 fresh page loads per size; results show the median and the spread across runs (default 1)
 //   UNCAPPED=1             turn off the 60 fps vsync limit, so the numbers show the real headroom
-//   PIN_RES=1              keep the resolution at 100% (otherwise the trainer lowers it below about 32 fps,
+//   PIN_RES=1              keep the resolution at 100% of the tier's pixel budget (otherwise the trainer lowers it below about 32 fps,
 //                          which hides a slower scene); the scale in use is always recorded
 //   OUT=path.json          write all results and the machine state to a file
 //   BASELINE=1             same as SIZES=1280x720,1920x1080 RUNS=3 UNCAPPED=1 PIN_RES=1 and OUT=docs/perf/...
@@ -283,7 +283,7 @@ async function runIn(ctx, withSession, gate) {
   run.tier = await S("TacSim.quality.tier");
   run.gpu = await S(`(() => { const gl = TacSim.renderer.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })()`);
   await S(`TacSim.clockState.live = false; TacSim.setWeather("clear"); TacSim.setTimeOfDay(9)`);
-  if (PIN_RES) await S(`TacSim.dynRes.min = 1; TacSim.dynRes.scale = 1; TacSim.renderer.setPixelRatio(Math.min(devicePixelRatio, TacSim.quality.settings.pixelRatio)); TacSim.renderer.setSize(innerWidth, innerHeight)`);
+  if (PIN_RES) await S(`TacSim.dynRes.min = 1; TacSim.dynRes.scale = 1; TacSim.renderer.setPixelRatio(TacSim.baseRatio ? TacSim.baseRatio() : Math.min(devicePixelRatio, TacSim.quality.settings.pixelRatio)); TacSim.renderer.setSize(innerWidth, innerHeight)`);
   await wait(1000);
   run.pixels = await S("TacSim.renderer.domElement.width + 'x' + TacSim.renderer.domElement.height");   // pixels actually drawn
 

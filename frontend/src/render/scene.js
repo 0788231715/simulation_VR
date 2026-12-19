@@ -1,5 +1,6 @@
 // Renderer, scene, camera rig and the groups each mode draws into.
 import * as THREE from "three";
+import { baseRatio, dynRes } from "./quality.js";
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -32,6 +33,7 @@ timer.connect(document);
 addEventListener("resize", () => {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
+  if (!renderer.xr.isPresenting) renderer.setPixelRatio(baseRatio() * dynRes.scale);   // the pixel budget depends on the window size
   renderer.setSize(innerWidth, innerHeight);
 });
 

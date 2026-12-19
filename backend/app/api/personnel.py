@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.deps import current_user
+from app.auth.deps import current_user, optional_user
 from app.database.session import get_db
 from app.models.foundation import Department
 from app.models.personnel import (Accommodation, ExerciseRecord, FacilityService, FitnessAssessment, MealRecord, MedicalStatus,
@@ -367,6 +367,39 @@ async def roster(request: Request, at: datetime | None = None, department_id: in
     for r in out:
         counts[r["state"]] = counts.get(r["state"], 0) + 1
     return {"at": at.isoformat(), "people": out, "counts": counts}
+
+
+@router.get("/personnel/world")
+async def world_roster(request: Request, at: datetime | None = None, limit: int = 40,
+                       user: User | None = Depends(optional_user), db: AsyncSession = Depends(get_db)):
+    """For the 3D trainer (integration, gap 2): the people in the caller's scope who can appear in the 3D world at
+    the given time, with what the schedule says they are doing. Readiness-level fields only (service number, name,
+    grade, position, department code, availability and until when): no medical, welfare or contact details.
+    People on leave or detached are listed with that state so the world can leave them out.
+    The trainer asks on every visit, logged in or not: without a login or the permission the answer is an empty list
+    with the reason (200, so the trainer's console shows no error), and the world keeps its fictional characters."""
+    at = _utc(at) or now()
+    if user is None:
+        return {"at": at.isoformat(), "people": [], "linked": False, "reason": "not logged in to the dashboard"}
+    try:
+        a = await need(db, user, "personnel.read", request)
+    except HTTPException as e:
+        if e.status_code != 403:
+            raise
+        return {"at": at.isoformat(), "people": [], "linked": False, "reason": "no personnel permission"}
+    limit = max(1, min(limit, 80))
+    q = a.where(select(Personnel).where(Personnel.status != "inactive"), Personnel.department_id).order_by(Personnel.service_no).limit(limit)
+    codes = {d.id: d.code for d in (await db.execute(select(Department))).scalars()}
+    out = []
+    for p in (await db.execute(q)).scalars():
+        av = await availability(db, p, at)
+        until = None
+        if av["entry"] is not None:
+            e = await db.get(ScheduleEntry, av["entry"])
+            until = _utc(e.ends_at).isoformat() if e else None
+        out.append({"id": p.id, "service_no": p.service_no, "name": p.full_name, "grade": p.grade, "position": p.position,
+                    "department": codes.get(p.department_id), "state": av["state"], "text": av["text"], "until": until})
+    return {"at": at.isoformat(), "people": out, "linked": True}
 
 
 @router.get("/personnel/{pid}/week")
